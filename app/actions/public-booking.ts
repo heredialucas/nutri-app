@@ -13,6 +13,12 @@ import {
     FIRST_CONSULTATION_DURATION_MINUTES,
     getEffectiveDurationMinutes,
 } from "@/lib/appointment-rules";
+import {
+    getPrice,
+    isMembershipPlan,
+    resolveTier,
+    type MembershipPlan,
+} from "@/lib/pricing";
 
 const AR_TZ = "America/Argentina/Buenos_Aires";
 
@@ -58,7 +64,7 @@ async function resolveIsFirstAppointment(
     // Sin paciente asociado => primera consulta
     if (!patientId) return true;
 
-    return appointmentService.isFirstAppointment(patientId);
+    return appointmentService.isFirstAppointment(patientId, { ignoreUpcoming: true });
 }
 
 export async function getPublicLocations() {
@@ -223,6 +229,28 @@ export async function getPublicMonthAvailability(params: {
     );
 }
 
+/**
+ * Cotiza la consulta según la membresía declarada y si es la primera consulta
+ * del DNI. Solo informativo: el precio definitivo se calcula al crear el turno.
+ */
+export async function getPublicPriceQuote(params: {
+    dni?: string | null;
+    email?: string | null;
+    gymMembership: MembershipPlan;
+    hasPersonalTrainer?: boolean | null;
+}) {
+    if (!isMembershipPlan(params.gymMembership)) {
+        throw new Error("Membresía inválida");
+    }
+    const isFirstAppointment = await resolveIsFirstAppointment(params.dni, params.email);
+    const tier = resolveTier(params.gymMembership, params.hasPersonalTrainer);
+    return {
+        pricingTier: tier,
+        quotedPrice: getPrice(tier, isFirstAppointment),
+        isFirstAppointment,
+    };
+}
+
 export async function createPublicBooking(data: {
     firstName: string;
     lastName: string;
@@ -235,6 +263,8 @@ export async function createPublicBooking(data: {
     phone?: string;
     birthDate?: string;
     goal?: string;
+    gymMembership: MembershipPlan;
+    hasPersonalTrainer?: boolean;
     replaceExisting?: boolean;
 }) {
     const dni = normalizeDni(data.dni);
@@ -244,6 +274,12 @@ export async function createPublicBooking(data: {
     if (!data.phone?.trim()) throw new Error("El celular es obligatorio");
     if (!data.date) throw new Error("La fecha es obligatoria");
     if (!data.time) throw new Error("El horario es obligatorio");
+    if (!isMembershipPlan(data.gymMembership)) {
+        throw new Error("Contanos si sos socio del Jockey Gym Club y qué membresía tenés");
+    }
+    const pricingTier = resolveTier(data.gymMembership, data.hasPersonalTrainer);
+    const hasPersonalTrainer =
+        pricingTier === "GENERAL" ? null : pricingTier === "VIP_PLUS";
 
     // Los turnos presenciales requieren una sede válida
     let sede: { id: string; name: string; address: string } | null = null;
@@ -321,7 +357,9 @@ export async function createPublicBooking(data: {
     // Duración: primera consulta 45 min; el resto usa la duración del bloque de disponibilidad
     const { appointmentService } = await import("@/services/appointment-service");
     const { availabilityService } = await import("@/services/availability-service");
-    const isFirstAppointment = await appointmentService.isFirstAppointment(patient.id);
+    const isFirstAppointment = await appointmentService.isFirstAppointment(patient.id, {
+        ignoreUpcoming: true,
+    });
     const baseDuration =
         (await availabilityService.resolveSlotDuration(
             professionalId,
@@ -330,6 +368,8 @@ export async function createPublicBooking(data: {
             data.time,
         )) ?? DEFAULT_SLOT_DURATION;
     const duration = getEffectiveDurationMinutes(baseDuration, isFirstAppointment);
+    // Precio calculado en el servidor: nunca se acepta un monto enviado por el cliente.
+    const quotedPrice = getPrice(pricingTier, isFirstAppointment);
 
     const startAt = startAtCheck;
     const endAt = new Date(startAt.getTime() + duration * 60 * 1000);
@@ -418,6 +458,10 @@ export async function createPublicBooking(data: {
                 locationId: sede?.id,
                 location: sede ? `${sede.name} — ${sede.address}` : undefined,
                 notes: data.goal?.trim() || undefined,
+                gymMembership: data.gymMembership,
+                hasPersonalTrainer,
+                pricingTier,
+                quotedPrice,
             },
             include: appointmentInclude,
         });
@@ -479,5 +523,8 @@ export async function createPublicBooking(data: {
         patient: serializePrisma(patient),
         accountCreated,
         mustSetPassword,
+        pricingTier: (appointment?.pricingTier as typeof pricingTier | null) ?? pricingTier,
+        quotedPrice: appointment?.quotedPrice ?? quotedPrice,
+        isFirstAppointment,
     };
 }

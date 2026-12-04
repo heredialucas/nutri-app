@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppointmentStatusBadge, AppointmentTypeBadge } from "@/components/appointments/appointment-status-badge";
 import { AppointmentStatusActions } from "@/components/appointments/appointment-status-actions";
-import { ArrowLeft, User, MapPin, Video, Clock, CalendarDays } from "lucide-react";
+import { ArrowLeft, User, MapPin, Video, Clock, CalendarDays, Dumbbell, Wallet } from "lucide-react";
+import { describeMembership, formatARS, tierLabel } from "@/lib/pricing";
 import { minutesBetween } from "@/lib/appointment-rules";
 import { formatInTimeZone } from "date-fns-tz";
 import { es } from "date-fns/locale";
@@ -85,6 +86,22 @@ export default async function AppointmentDetailPage({
                     {appointment.meetingUrl}
                 </a>
             ),
+        });
+    }
+
+    if (appointment.gymMembership) {
+        infoRows.push({
+            icon: <Dumbbell className="h-4 w-4" />,
+            label: "Jockey Gym",
+            value: describeMembership(appointment.gymMembership, appointment.hasPersonalTrainer),
+        });
+    }
+
+    if (appointment.quotedPrice != null) {
+        infoRows.push({
+            icon: <Wallet className="h-4 w-4" />,
+            label: "Tarifa cotizada",
+            value: `${formatARS(appointment.quotedPrice)} · ${tierLabel(appointment.pricingTier)}`,
         });
     }
 

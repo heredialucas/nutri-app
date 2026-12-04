@@ -12,6 +12,7 @@ const navLinks = [
   { href: "#calculadora", label: "Calculadora" },
   { href: "#como-trabajo", label: "Cómo trabajo" },
   { href: "#muro", label: "Muro" },
+  { href: "#tarifas", label: "Tarifas" },
   { href: "#reservar", label: "Reservar" },
   { href: "#contacto", label: "Contacto" },
 ];

@@ -4,7 +4,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, AlertCircle } from "lucide-react";
-import { needsLocation, useBooking } from "@/components/booking/booking-context";
+import {
+  needsLocation,
+  needsMembership,
+  nextStepAfterLocation,
+  useBooking,
+} from "@/components/booking/booking-context";
+import {
+  consultationLabel,
+  describeMembership,
+  formatARS,
+  TIER_INFO,
+  PRICING_DISCLAIMER,
+  type MembershipPlan,
+  type PricingTier,
+} from "@/lib/pricing";
 import { createPublicBooking } from "@/app/actions/public-booking";
 import { registerOrActivateAccount } from "@/app/actions/activation";
 import { formatInTimeZone } from "date-fns-tz";
@@ -29,6 +43,10 @@ interface ConfirmedBooking {
   mustSetPassword: boolean;
   locationName?: string;
   locationAddress?: string;
+  pricingTier: PricingTier;
+  quotedPrice: number;
+  isFirstAppointment: boolean;
+  membershipLabel: string;
 }
 
 function ConfirmacionContent() {
@@ -47,13 +65,22 @@ function ConfirmacionContent() {
 
   const isLoggedIn = !!loggedPatient;
 
-  const needsSede = needsLocation(data);
+  // Sin sede, membresía, horario o datos mínimos no se reserva: volver al paso que falta.
+  const missingStep =
+    needsLocation(data) || needsMembership(data)
+      ? nextStepAfterLocation(data)
+      : !data.date || !data.time
+        ? "/reservar/horario"
+        : !data.dni || !data.firstName || !data.phone
+          ? "/reservar/datos"
+          : null;
+  const needsSede = !!missingStep;
 
   useEffect(() => {
-    if (needsSede) {
-      router.replace("/reservar/sede");
+    if (missingStep) {
+      router.replace(missingStep);
     }
-  }, [needsSede, router]);
+  }, [missingStep, router]);
 
   const runBook = async (forceReplace = false) => {
     setStatus("loading");
@@ -71,6 +98,8 @@ function ConfirmacionContent() {
         locationId: data.type === "IN_PERSON" ? data.locationId : undefined,
         date: data.date,
         time: data.time,
+        gymMembership: data.gymMembership as MembershipPlan,
+        hasPersonalTrainer: data.hasPersonalTrainer ?? undefined,
         replaceExisting: forceReplace || data.replaceExisting,
       });
       setConfirmedBooking({
@@ -85,6 +114,10 @@ function ConfirmacionContent() {
         mustSetPassword: result?.mustSetPassword ?? true,
         locationName: data.locationName || undefined,
         locationAddress: data.locationAddress || undefined,
+        pricingTier: result.pricingTier,
+        quotedPrice: result.quotedPrice,
+        isFirstAppointment: result.isFirstAppointment,
+        membershipLabel: describeMembership(data.gymMembership, data.hasPersonalTrainer),
       });
       setStatus("success");
     } catch (err) {
@@ -268,9 +301,24 @@ function ConfirmacionContent() {
         </div>
         <div className="w-full h-px bg-[rgba(0,0,0,0.06)]" />
         <div className="flex items-center justify-between gap-4">
+          <span className="text-xs text-[#999] uppercase tracking-[0.05em] shrink-0">
+            {consultationLabel(confirmedBooking!.isFirstAppointment)}
+          </span>
+          <span className="text-right">
+            <span className="block text-base font-bold text-[#1a1a1a]">
+              {formatARS(confirmedBooking!.quotedPrice)}
+            </span>
+            <span className="block text-xs text-[#666]">
+              {TIER_INFO[confirmedBooking!.pricingTier].title} · {confirmedBooking!.membershipLabel}
+            </span>
+          </span>
+        </div>
+        <div className="w-full h-px bg-[rgba(0,0,0,0.06)]" />
+        <div className="flex items-center justify-between gap-4">
           <span className="text-xs text-[#999] uppercase tracking-[0.05em] shrink-0">Estado</span>
           <span className="text-sm font-medium text-[#eab308] text-right">Pendiente de confirmación por el profesional</span>
         </div>
+        <p className="text-[11px] leading-relaxed text-[#999] m-0">{PRICING_DISCLAIMER}</p>
       </div>
 
       <div className="flex flex-col gap-3 max-w-md mx-auto">

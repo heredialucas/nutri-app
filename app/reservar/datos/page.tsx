@@ -2,12 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useBooking } from "@/components/booking/booking-context";
+import {
+  needsLocation,
+  needsMembership,
+  nextStepAfterLocation,
+  useBooking,
+} from "@/components/booking/booking-context";
 import { updateMyProfile } from "@/app/actions/patient-portal";
 import {
   getActiveAppointmentByDni,
+  getPublicPriceQuote,
   lookupMemberByDni,
 } from "@/app/actions/public-booking";
+import { PriceQuoteCard } from "@/components/booking/price-quote-card";
+import { resolveTier, type MembershipPlan } from "@/lib/pricing";
 import { isValidDni, normalizeDni } from "@/lib/dni";
 import { useState, useEffect, useRef } from "react";
 
@@ -41,11 +49,23 @@ export default function DatosPage() {
 
   const nextHref = "/reservar/confirmacion";
 
+  // Sin sede, membresía u horario no se puede reservar: volver al paso que falta.
+  const missingStep =
+    needsLocation(data) || needsMembership(data)
+      ? nextStepAfterLocation(data)
+      : !data.date || !data.time
+        ? "/reservar/horario"
+        : null;
+
   useEffect(() => {
-    if (requiredComplete) {
+    if (missingStep) router.replace(missingStep);
+  }, [missingStep, router]);
+
+  useEffect(() => {
+    if (requiredComplete && !missingStep) {
       router.replace(nextHref);
     }
-  }, [requiredComplete, nextHref, router]);
+  }, [requiredComplete, missingStep, nextHref, router]);
 
   const [form, setForm] = useState({
     firstName: data.firstName,
@@ -60,11 +80,16 @@ export default function DatosPage() {
   const [activeAppointment, setActiveAppointment] =
     useState<ActiveAppointmentInfo | null>(null);
   const lastLookedUpDni = useRef<string>("");
+  const [isFirstAppointment, setIsFirstAppointment] = useState<boolean | null>(null);
+  const tier = data.gymMembership
+    ? resolveTier(data.gymMembership as MembershipPlan, data.hasPersonalTrainer)
+    : null;
 
   useEffect(() => {
     const normalized = normalizeDni(form.dni);
     if (!isValidDni(normalized)) {
       setActiveAppointment(null);
+      setIsFirstAppointment(null);
       return;
     }
     if (lastLookedUpDni.current === normalized) return;
@@ -72,10 +97,18 @@ export default function DatosPage() {
     const timer = setTimeout(async () => {
       lastLookedUpDni.current = normalized;
       try {
-        const [found, pending] = await Promise.all([
+        const [found, pending, quote] = await Promise.all([
           lookupMemberByDni(normalized),
           getActiveAppointmentByDni(normalized),
+          data.gymMembership
+            ? getPublicPriceQuote({
+                dni: normalized,
+                gymMembership: data.gymMembership as MembershipPlan,
+                hasPersonalTrainer: data.hasPersonalTrainer,
+              }).catch(() => null)
+            : Promise.resolve(null),
         ]);
+        setIsFirstAppointment(quote ? quote.isFirstAppointment : null);
         if (found) {
           setForm((prev) => ({
             ...prev,
@@ -93,7 +126,7 @@ export default function DatosPage() {
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [form.dni]);
+  }, [form.dni, data.gymMembership, data.hasPersonalTrainer]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -143,6 +176,12 @@ export default function DatosPage() {
     }
     router.push(nextHref);
   };
+
+  if (missingStep) {
+    return (
+      <div className="text-center py-12 text-sm text-[#999]">Redirigiendo...</div>
+    );
+  }
 
   if (requiredComplete) {
     return (
@@ -298,6 +337,15 @@ export default function DatosPage() {
             >
               No quiero cambiarlo: mantener mi turno actual e ir a mi panel
             </button>
+          </div>
+        )}
+
+        {tier && (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-xs font-medium text-[#1a1a1a] uppercase tracking-[0.05em] m-0">
+              Tu tarifa
+            </p>
+            <PriceQuoteCard tier={tier} isFirstAppointment={isFirstAppointment} />
           </div>
         )}
 

@@ -22,7 +22,7 @@ export default function SedePage() {
 
   useEffect(() => {
     if (data.type === "ONLINE") {
-      router.replace("/reservar/horario");
+      router.replace("/reservar/membresia");
     }
   }, [data.type, router]);
 
@@ -45,7 +45,7 @@ export default function SedePage() {
 
   const continueWith = (locationId: string, name: string, address: string) => {
     setLocation(locationId, name, address);
-    router.push("/reservar/horario");
+    router.push("/reservar/membresia");
   };
 
   const handleContinue = () => {

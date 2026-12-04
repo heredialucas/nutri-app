@@ -16,12 +16,36 @@ import {
     createPublicBooking,
     getActiveAppointmentByDni,
     getPublicAvailableSlots,
+    getPublicPriceQuote,
     getPublicLocations,
     lookupMemberByDni,
 } from "@/app/actions/public-booking";
 import { registerOrActivateAccount } from "@/app/actions/activation";
 import { isValidDni, normalizeDni } from "@/lib/dni";
 import AvailabilityCalendar from "@/components/booking/availability-calendar";
+import { formatInTimeZone } from "date-fns-tz";
+import { es } from "date-fns/locale";
+import {
+    MEMBERSHIP_LABELS,
+    PRICES,
+    PRICING_DISCLAIMER,
+    TIER_INFO,
+    asksPersonalTrainer,
+    consultationLabel,
+    formatARS,
+    resolveTier,
+    type MembershipPlan,
+    type PricingTier,
+} from "@/lib/pricing";
+
+const AR_TZ = "America/Argentina/Buenos_Aires";
+const MEMBERSHIP_OPTIONS: MembershipPlan[] = ["MONTHLY", "QUARTERLY", "SEMIANNUAL", "ANNUAL"];
+
+function formatDateLabel(date: string) {
+    return formatInTimeZone(new Date(`${date}T12:00:00`), AR_TZ, "EEEE d 'de' MMMM", {
+        locale: es,
+    });
+}
 
 interface PublicLocation {
     id: string;
@@ -48,6 +72,9 @@ type Step =
     | "name"
     | "phone"
     | "existing"
+    | "gym"
+    | "membership"
+    | "trainer"
     | "slots"
     | "confirm"
     | "done";
@@ -92,6 +119,15 @@ export default function IntakeChat() {
 
     const [locations, setLocations] = useState<PublicLocation[]>([]);
     const [loadingLocations, setLoadingLocations] = useState(false);
+
+    const [gymMembership, setGymMembership] = useState<MembershipPlan | "">("");
+    const [hasTrainer, setHasTrainer] = useState<boolean | null>(null);
+    const [quoting, setQuoting] = useState(false);
+    const [quote, setQuote] = useState<{
+        tier: PricingTier;
+        price: number | null;
+        isFirst: boolean | null;
+    } | null>(null);
 
     const [pendingAppointment, setPendingAppointment] = useState<PendingAppointment | null>(null);
     const [replaceExisting, setReplaceExisting] = useState(false);
@@ -167,9 +203,70 @@ export default function IntakeChat() {
         setStep("phone");
     };
 
+    // Antes de los horarios: membresía del Jockey Gym Club (define la tarifa).
     const startSlots = () => {
+        pushBot(
+            "¿Entrenás en Jockey Gym Club? Los socios con membresía semestral, anual o VIP+ tienen tarifa preferencial.",
+        );
+        setStep("gym");
+    };
+
+    const finishMembership = async (plan: MembershipPlan, trainer: boolean | null) => {
+        setGymMembership(plan);
+        setHasTrainer(trainer);
+        const tier = resolveTier(plan, trainer);
+        setQuoting(true);
+        try {
+            const q = await getPublicPriceQuote({
+                dni,
+                email: member.email,
+                gymMembership: plan,
+                hasPersonalTrainer: trainer,
+            });
+            setQuote({ tier: q.pricingTier, price: q.quotedPrice, isFirst: q.isFirstAppointment });
+            pushBot(
+                `Tu tarifa: ${consultationLabel(q.isFirstAppointment).toLowerCase()} ${formatARS(q.quotedPrice)} (${TIER_INFO[q.pricingTier].title.toLowerCase()}). Cada control: ${formatARS(PRICES[q.pricingTier].control)}.`,
+            );
+        } catch {
+            setQuote({ tier, price: null, isFirst: null });
+            pushBot(
+                `Tu tarifa (${TIER_INFO[tier].title.toLowerCase()}): primera consulta ${formatARS(PRICES[tier].first)}, cada control ${formatARS(PRICES[tier].control)}.`,
+            );
+        }
+        setQuoting(false);
         pushBot("Perfecto. Elegí el día y el horario que mejor te quede.");
         setStep("slots");
+    };
+
+    const answerGym = (isMember: boolean) => {
+        if (quoting) return;
+        setError(null);
+        if (!isMember) {
+            pushUser("No");
+            void finishMembership("NONE", null);
+            return;
+        }
+        pushUser("Sí, soy socio");
+        pushBot("¿Qué membresía tenés pagada?");
+        setStep("membership");
+    };
+
+    const answerMembership = (plan: MembershipPlan) => {
+        if (quoting) return;
+        pushUser(MEMBERSHIP_LABELS[plan]);
+        setGymMembership(plan);
+        if (asksPersonalTrainer(plan)) {
+            pushBot("¿Entrenás con un profesor personal del gimnasio (VIP+)?");
+            setStep("trainer");
+            return;
+        }
+        void finishMembership(plan, null);
+    };
+
+    const answerTrainer = (trainer: boolean) => {
+        if (quoting) return;
+        pushUser(trainer ? "Sí, soy VIP+" : "No");
+        void finishMembership(gymMembership as MembershipPlan, trainer);
     };
 
     const continueAfterDni = (
@@ -329,7 +426,8 @@ export default function IntakeChat() {
 
     const confirmSlot = () => {
         if (!selectedTime) return;
-        pushUser(`${selectedDate} · ${selectedTime} hs`);
+        setError(null);
+        pushUser(`${formatDateLabel(selectedDate)} · ${selectedTime} hs`);
         pushBot("Revisá los datos y reservá tu turno.");
         setStep("confirm");
     };
@@ -349,7 +447,14 @@ export default function IntakeChat() {
                 locationId,
                 date: selectedDate,
                 time: selectedTime!,
+                gymMembership: gymMembership as MembershipPlan,
+                hasPersonalTrainer: hasTrainer ?? undefined,
                 replaceExisting,
+            });
+            setQuote({
+                tier: res.pricingTier,
+                price: res.quotedPrice,
+                isFirst: res.isFirstAppointment,
             });
             setResult({
                 accountCreated: !!res?.accountCreated,
@@ -357,9 +462,7 @@ export default function IntakeChat() {
             });
             setDoneKind("booked");
             pushBot(
-                replaceExisting
-                    ? "¡Listo! Tu turno quedó reservado. Mauro lo confirmará y te contactaremos por WhatsApp. Te esperamos."
-                    : "¡Listo! Tu turno quedó reservado. Mauro lo confirmará y te contactaremos por WhatsApp. Te esperamos.",
+                `¡Listo! Tu turno quedó reservado (${consultationLabel(res.isFirstAppointment).toLowerCase()}: ${formatARS(res.quotedPrice)}). Mauro lo va a confirmar y te vamos a escribir por WhatsApp. Te esperamos.`,
             );
             setStep("done");
         } catch (err) {
@@ -392,6 +495,9 @@ export default function IntakeChat() {
         setLocationAddress("");
         setPendingAppointment(null);
         setReplaceExisting(false);
+        setGymMembership("");
+        setHasTrainer(null);
+        setQuote(null);
         setSelectedDate(todayString());
         setSlots([]);
         setSelectedTime(null);
@@ -633,6 +739,30 @@ export default function IntakeChat() {
                         </div>
                     )}
 
+                    {step === "gym" && (
+                        <div className="grid grid-cols-2 gap-3">
+                            <ChoiceButton disabled={quoting} onClick={() => answerGym(true)}>Sí, soy socio</ChoiceButton>
+                            <ChoiceButton disabled={quoting} onClick={() => answerGym(false)}>No</ChoiceButton>
+                        </div>
+                    )}
+
+                    {step === "membership" && (
+                        <div className="grid grid-cols-2 gap-3">
+                            {MEMBERSHIP_OPTIONS.map((plan) => (
+                                <ChoiceButton key={plan} disabled={quoting} onClick={() => answerMembership(plan)}>
+                                    {MEMBERSHIP_LABELS[plan]}
+                                </ChoiceButton>
+                            ))}
+                        </div>
+                    )}
+
+                    {step === "trainer" && (
+                        <div className="grid grid-cols-2 gap-3">
+                            <ChoiceButton disabled={quoting} onClick={() => answerTrainer(true)}>Sí, soy VIP+</ChoiceButton>
+                            <ChoiceButton disabled={quoting} onClick={() => answerTrainer(false)}>No</ChoiceButton>
+                        </div>
+                    )}
+
                     {step === "slots" && (
                         <div className="flex flex-col gap-4">
                             <div className="flex flex-col gap-1.5">
@@ -703,8 +833,23 @@ export default function IntakeChat() {
                                 {locationName && (
                                     <Row label="Sede" value={`${locationName} — ${locationAddress}`} />
                                 )}
-                                <Row label="Fecha" value={selectedDate} />
+                                <Row label="Fecha" value={formatDateLabel(selectedDate)} />
                                 <Row label="Horario" value={`${selectedTime} hs`} />
+                                {quote && (
+                                    <Row
+                                        label="Tarifa"
+                                        value={
+                                            quote.price !== null && quote.isFirst !== null
+                                                ? `${consultationLabel(quote.isFirst)} ${formatARS(quote.price)}`
+                                                : `${formatARS(PRICES[quote.tier].first)} / control ${formatARS(PRICES[quote.tier].control)}`
+                                        }
+                                    />
+                                )}
+                                {quote && (
+                                    <p className="text-[11px] leading-relaxed text-[#999] m-0 pt-1">
+                                        {TIER_INFO[quote.tier].title}. {PRICING_DISCLAIMER}
+                                    </p>
+                                )}
                                 {replaceExisting && (
                                     <p className="text-xs text-[#eab308] m-0 pt-1">
                                         Se reemplazará tu turno anterior.
@@ -722,6 +867,17 @@ export default function IntakeChat() {
                                     : replaceExisting
                                       ? "Reservar cambio"
                                       : "Reservar turno"}
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setError(null);
+                                    pushBot("Elegí otro día u horario.");
+                                    setStep("slots");
+                                }}
+                                disabled={submitting}
+                                className="h-11 rounded-lg border border-[rgba(0,0,0,0.1)] text-sm font-medium text-[#666] hover:bg-[rgba(0,0,0,0.02)] transition-colors cursor-pointer disabled:opacity-60"
+                            >
+                                Elegir otro horario
                             </button>
                         </div>
                     )}
@@ -803,6 +959,27 @@ export default function IntakeChat() {
                 </div>
             </main>
         </div>
+    );
+}
+
+function ChoiceButton({
+    onClick,
+    disabled,
+    children,
+}: {
+    onClick: () => void;
+    disabled?: boolean;
+    children: React.ReactNode;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            disabled={disabled}
+            className="disabled:opacity-60 h-11 rounded-xl border border-[rgba(0,0,0,0.1)] bg-white px-4 text-sm font-medium text-[#1a1a1a] hover:border-[#1a1a1a] transition-colors cursor-pointer"
+        >
+            {children}
+        </button>
     );
 }
 

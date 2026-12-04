@@ -88,6 +88,10 @@ Turno entre paciente y profesional.
 | location | String? | Snapshot de texto de la sede (nombre — dirección) |
 | meetingUrl | String? | Link de videollamada (online) |
 | cancellationReason | String? | Motivo de cancelación |
+| gymMembership | String? | Membresía Jockey Gym declarada al reservar: `NONE`, `MONTHLY`, `QUARTERLY`, `SEMIANNUAL`, `ANNUAL` |
+| hasPersonalTrainer | Boolean? | VIP+ (profesor personal); solo en membresías semestrales o anuales |
+| pricingTier | String? | `GENERAL`, `SOCIO_25`, `VIP_PLUS` (ver `lib/pricing.ts`) |
+| quotedPrice | Int? | Tarifa en ARS calculada en el servidor al reservar |
 
 ### Availability
 

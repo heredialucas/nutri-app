@@ -8,6 +8,7 @@ import { LandingApproach } from "./landing-approach";
 import { LandingFeatures } from "./landing-features";
 import { LandingWall } from "./landing-wall";
 import { LandingBookingCta } from "./landing-booking-cta";
+import { LandingPricing } from "./landing-pricing";
 import { LandingContact } from "./landing-contact";
 import { LandingFooter } from "./landing-footer";
 import { LandingLoadingIntro } from "./landing-loading-intro";
@@ -26,6 +27,7 @@ export function LandingPage() {
           <LandingApproach />
           <LandingFeatures />
           <LandingWall />
+          <LandingPricing />
           <LandingBookingCta />
           <LandingContact />
         </main>

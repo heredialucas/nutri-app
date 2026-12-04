@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { asksPersonalTrainer, type MembershipPlan } from "@/lib/pricing";
 
 export interface LoggedPatient {
     firstName: string;
@@ -25,6 +26,10 @@ export interface BookingData {
     goal: string;
     date: string;
     time: string;
+    /** Membresía declarada del Jockey Gym Club ("" = todavía sin responder). */
+    gymMembership: MembershipPlan | "";
+    /** Solo aplica a membresías semestrales/anuales (VIP+). */
+    hasPersonalTrainer: boolean | null;
     replaceExisting?: boolean;
 }
 
@@ -35,6 +40,7 @@ interface BookingContextType {
     setStep2: (datos: Partial<BookingData>) => void;
     setStep3: (date: string, time: string) => void;
     setLocation: (locationId: string, locationName: string, locationAddress: string) => void;
+    setMembership: (gymMembership: MembershipPlan, hasPersonalTrainer: boolean | null) => void;
     reset: () => void;
 }
 
@@ -59,6 +65,8 @@ function buildInitialData(loggedPatient: LoggedPatient | null): BookingData {
             goal: "",
             date: todayString(),
             time: "",
+            gymMembership: "",
+            hasPersonalTrainer: null,
         };
     }
     return {
@@ -75,6 +83,8 @@ function buildInitialData(loggedPatient: LoggedPatient | null): BookingData {
         goal: "",
         date: "",
         time: "",
+        gymMembership: "",
+        hasPersonalTrainer: null,
     };
 }
 
@@ -104,10 +114,18 @@ export function BookingProvider({ children, loggedPatient = null }: BookingProvi
         setData((prev) => ({ ...prev, locationId, locationName, locationAddress }));
     };
 
+    const setMembership = (gymMembership: MembershipPlan, hasPersonalTrainer: boolean | null) => {
+        setData((prev) => ({
+            ...prev,
+            gymMembership,
+            hasPersonalTrainer: asksPersonalTrainer(gymMembership) ? hasPersonalTrainer : null,
+        }));
+    };
+
     const reset = () => setData(buildInitialData(loggedPatient));
 
     return (
-        <BookingContext.Provider value={{ data, loggedPatient, setStep1, setStep2, setStep3, setLocation, reset }}>
+        <BookingContext.Provider value={{ data, loggedPatient, setStep1, setStep2, setStep3, setLocation, setMembership, reset }}>
             {children}
         </BookingContext.Provider>
     );
@@ -121,4 +139,16 @@ export function useBooking() {
 
 export function needsLocation(data: BookingData) {
     return data.type === "IN_PERSON" && !data.locationId;
+}
+
+export function needsMembership(data: BookingData) {
+    if (!data.gymMembership) return true;
+    return asksPersonalTrainer(data.gymMembership) && data.hasPersonalTrainer === null;
+}
+
+/** Siguiente paso después de elegir tipo/sede. */
+export function nextStepAfterLocation(data: BookingData) {
+    if (needsLocation(data)) return "/reservar/sede";
+    if (needsMembership(data)) return "/reservar/membresia";
+    return "/reservar/horario";
 }

@@ -136,11 +136,17 @@ export const appointmentService = {
         return this.update(id, { ...data, status: "RESCHEDULED" });
     },
 
-    async isFirstAppointment(patientId: string) {
+    /**
+     * `ignoreUpcoming`: en la reserva pública, un turno futuro todavía activo
+     * se reemplaza por el nuevo (un solo turno activo por DNI), así que no
+     * cuenta como consulta previa.
+     */
+    async isFirstAppointment(patientId: string, opts?: { ignoreUpcoming?: boolean }) {
         const count = await prisma.appointment.count({
             where: {
                 patientId,
                 status: { in: [...FIRST_APPOINTMENT_STATUSES] },
+                ...(opts?.ignoreUpcoming ? { startAt: { lte: new Date() } } : {}),
             },
         });
         return count === 0;

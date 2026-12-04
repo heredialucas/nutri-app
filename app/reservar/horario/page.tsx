@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
-import { needsLocation, useBooking } from "@/components/booking/booking-context";
+import {
+  needsLocation,
+  needsMembership,
+  nextStepAfterLocation,
+  useBooking,
+} from "@/components/booking/booking-context";
 import { getPublicAvailableSlots } from "@/app/actions/public-booking";
 import AvailabilityCalendar from "@/components/booking/availability-calendar";
 import { CalendarDays, Loader2 } from "lucide-react";
@@ -23,14 +28,16 @@ function HorarioForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (needsLocation(data)) {
-      router.replace("/reservar/sede");
-    }
-  }, [data, router]);
+  const blocked = needsLocation(data) || needsMembership(data);
 
   useEffect(() => {
-    if (needsLocation(data)) return;
+    if (blocked) {
+      router.replace(nextStepAfterLocation(data));
+    }
+  }, [blocked, data, router]);
+
+  useEffect(() => {
+    if (blocked) return;
     let active = true;
     async function loadSlots() {
       setLoading(true);
@@ -57,7 +64,7 @@ function HorarioForm() {
     return () => {
       active = false;
     };
-  }, [selectedDate, locationId, data.dni, data.email, data]);
+  }, [selectedDate, locationId, data.dni, data.email, blocked]);
 
   const handleContinue = () => {
     if (!selected) return;
@@ -138,7 +145,7 @@ function HorarioForm() {
 
       <div className="flex gap-3">
         <Link
-          href={data.type === "IN_PERSON" ? "/reservar/sede" : "/reservar"}
+          href="/reservar/membresia"
           className="inline-flex items-center justify-center h-11 px-6 rounded-lg border border-[rgba(0,0,0,0.1)] text-sm font-medium text-[#666] no-underline transition-colors hover:bg-[rgba(0,0,0,0.02)]"
         >
           Volver

@@ -2,6 +2,15 @@ import prisma from "@/lib/prisma";
 import { notifyAdmin, sendEmail } from "@/lib/email";
 import { formatInTimeZone } from "date-fns-tz";
 import { AR_TZ } from "@/lib/argentina-time";
+import { PRICING_DISCLAIMER, describeMembership, formatARS, tierLabel } from "@/lib/pricing";
+
+function tariffText(appointment: {
+    quotedPrice: number | null;
+    pricingTier: string | null;
+}): string | null {
+    if (appointment.quotedPrice == null) return null;
+    return `${formatARS(appointment.quotedPrice)} (${tierLabel(appointment.pricingTier)})`;
+}
 
 export type AppointmentEvent = "CREATED" | "RESCHEDULED" | "CANCELLED";
 
@@ -93,6 +102,8 @@ export const notificationService = {
   ${row("Sede / Link", locationStr)}
   ${row("Profesional", appointment.professional.fullName)}
   ${row("Estado", appointment.status)}
+  ${appointment.gymMembership ? row("Jockey Gym", describeMembership(appointment.gymMembership, appointment.hasPersonalTrainer)) : ""}
+  ${tariffText(appointment) ? row("Tarifa", tariffText(appointment)) : ""}
 </table>`;
 
             if (event === "RESCHEDULED" && options?.previousStartAt) {
@@ -118,7 +129,13 @@ export const notificationService = {
                     `📅 ${formatDate(appointment.startAt)} · ${formatTime(appointment.startAt)} hs`,
                     `📞 ${appointment.patient.phone || "Sin celular"}`,
                     appointment.type === "ONLINE" ? "💻 Online" : `📍 ${locationStr}`,
-                ].join("\n");
+                    appointment.gymMembership
+                        ? `🏋️ ${describeMembership(appointment.gymMembership, appointment.hasPersonalTrainer)}`
+                        : null,
+                    tariffText(appointment) ? `💲 ${tariffText(appointment)}` : null,
+                ]
+                    .filter(Boolean)
+                    .join("\n");
                 await sendDirectNotification(
                     appointment.professionalId,
                     `APPOINTMENT_${event}`,
@@ -176,7 +193,9 @@ export const notificationService = {
   ${row("Sede / Link", locationStr)}
   ${row("Profesional", appointment.professional.fullName)}
   ${row("Estado", "Pendiente de confirmación por el profesional")}
+  ${tariffText(appointment) ? row("Tarifa", tariffText(appointment)) : ""}
 </table>
+${appointment.quotedPrice != null ? `<p style="margin-top:12px;font-size:12px;color:#64748b">${escapeHtml(PRICING_DISCLAIMER)}</p>` : ""}
 <p style="margin-top:16px;font-size:13px;color:#64748b">Podés gestionar tus turnos desde tu portal de paciente.</p>`;
 
             return await sendEmail({

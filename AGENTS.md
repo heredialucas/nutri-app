@@ -179,6 +179,8 @@ Los documentos `sistema_gestion_stock.md`, `NEW_STRUCTURE.md` y `EXPLICACION_SCH
 
 - **Mejora — Registro directo y aviso WhatsApp de turnos:** el registro (`/auth/sign-up`) ahora permite crear la contraseña con DNI aunque ya exista una ficha o cuenta sin activar (`registerOrActivateAccount` en `app/actions/activation.ts`), sin depender del código por email. Se eliminó el flujo de código por email del registro. Además, cada evento de turno (creado/reprogramado/cancelado) envía un WhatsApp inmediato al profesional vía `sendDirectNotification` (`lib/whatsapp-sender.ts`), si tiene CallMeBot configurado.
 
+- **Mejora — Tarifas por membresía Jockey Gym Club:** fuente única `lib/pricing.ts`: general $70k/$40k; semestral/anual $50k/$35k; VIP+ $35k/$25k (primera consulta/control). Paso nuevo `/reservar/membresia` y pasos `gym`/`membership`/`trainer` en el chat `/ingresar`, para presencial y online. El precio se calcula en el servidor en `createPublicBooking` y se guarda en `appointments` (`gymMembership`, `hasPersonalTrainer`, `pricingTier`, `quotedPrice`; migración `20261204234542_add_appointment_gym_pricing`). Se muestra en el detalle del turno, el email y el WhatsApp. Sección `#tarifas` en la landing (`components/landing/landing-pricing.tsx`). En la reserva pública, `isFirstAppointment(..., { ignoreUpcoming: true })` no cuenta el turno futuro que se reemplaza.
+
 ### Pendiente
 
 Ninguna. Todas las fases completadas.

@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, Video } from "lucide-react";
-import { needsLocation, useBooking } from "@/components/booking/booking-context";
+import { nextStepAfterLocation, useBooking } from "@/components/booking/booking-context";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -26,7 +26,7 @@ export default function ReservarPage() {
 
   useEffect(() => {
     if (loggedPatient) {
-      router.replace(needsLocation(data) ? "/reservar/sede" : "/reservar/horario");
+      router.replace(nextStepAfterLocation(data));
     }
   }, [loggedPatient, data, router]);
 
@@ -40,7 +40,7 @@ export default function ReservarPage() {
 
   const handleSelect = (type: "ONLINE" | "IN_PERSON") => {
     setStep1(type);
-    router.push(type === "IN_PERSON" ? "/reservar/sede" : "/reservar/horario");
+    router.push(type === "IN_PERSON" ? "/reservar/sede" : "/reservar/membresia");
   };
 
   return (

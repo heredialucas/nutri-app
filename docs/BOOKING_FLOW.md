@@ -25,6 +25,7 @@ Hay dos puertas de entrada:
 |------|-------------|
 | `/reservar` | Selección de tipo de turno (presencial u online) |
 | `/reservar/sede` | Selección de sede (solo turnos presenciales) |
+| `/reservar/membresia` | Membresía Jockey Gym Club → tarifa de la consulta |
 | `/reservar/horario` | Selección de fecha y horario disponible |
 | `/reservar/datos` | Datos mínimos: DNI, nombre, apellido y celular (el resto es opcional) |
 | `/reservar/confirmacion` | Resumen y reserva del turno |
@@ -36,13 +37,22 @@ Hay dos puertas de entrada:
 
 El paciente elige entre:
 - **Presencial**: continúa a la selección de sede.
-- **Online**: salta directo a la selección de horario.
+- **Online**: salta directo a la membresía.
 
 ### 2. Sede (`/reservar/sede`)
 
 Solo para turnos presenciales:
 - Se listan las sedes activas administradas desde `/dashboard/configuracion/sedes`.
 - La sede elegida determina la disponibilidad horaria del paso siguiente.
+
+### 2b. Membresía y tarifa (`/reservar/membresia`)
+
+Se hace en todos los turnos, presenciales y online:
+1. ¿Entrenás en Jockey Gym Club? (Sí / No)
+2. Si responde que sí: ¿qué membresía tenés pagada? (Mensual / Trimestral / Semestral / Anual)
+3. Si la membresía es semestral o anual: ¿entrenás con un profesor personal (VIP+)?
+
+Se muestra la tarifa correspondiente. Ver la sección "Tarifas" más abajo.
 
 ### 3. Selección de horario (`/reservar/horario`)
 
@@ -90,8 +100,24 @@ El chat guiado pide, en orden:
    o **mantenerlo**. Un DNI solo puede tener un turno activo a la vez.
 4. **Nombre y apellido** (si no vinieron del padrón), en dos campos.
 5. **Celular** (obligatorio, para contacto por WhatsApp).
+5b. **Jockey Gym Club**: si es socio, qué membresía tiene y, si es semestral o anual, si es VIP+. El bot responde con la tarifa (primera consulta o control, según el DNI).
 6. **Fecha y horario** (slots reales, con la regla de 45 min de la primera consulta).
 7. **Reserva**.
+
+## Tarifas (Jockey Gym Club)
+
+La fuente única es `lib/pricing.ts` y la usan la landing (`#tarifas`), los dos flujos, el server action y las notificaciones.
+
+| Tier | Quién | Primera consulta | Control |
+|------|-------|------------------|---------|
+| `GENERAL` | No socio, o socio con membresía mensual o trimestral | $70.000 | $40.000 |
+| `SOCIO_25` | Socio semestral o anual sin profesor personal | $50.000 | $35.000 |
+| `VIP_PLUS` | Socio semestral o anual VIP+ (con profesor personal) | $35.000 | $25.000 |
+
+- El precio **se calcula en el servidor** (`createPublicBooking`) a partir de la membresía declarada y de si es la primera consulta del DNI. Se guarda en el turno (`gymMembership`, `hasPersonalTrainer`, `pricingTier`, `quotedPrice`).
+- La membresía es declarada por el paciente: se verifica en la consulta. Cada control se paga aparte y el beneficio no se combina con otras promociones.
+- Para calcular si es la primera consulta en la reserva pública no se cuentan los turnos futuros todavía activos, porque se reemplazan por el nuevo. Así, un paciente nuevo que reprograma mantiene los 45 minutos y el precio de primera consulta.
+- Mauro ve la membresía y la tarifa en `/dashboard/turnos/[id]`, en el email y en el WhatsApp del turno.
 
 ## Cuenta y activación
 

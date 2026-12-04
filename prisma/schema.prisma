@@ -332,6 +332,11 @@ model Appointment {
   meetingUrl         String?
   notes              String?
   cancellationReason String?
+  // Membresía declarada del Jockey Gym Club y tarifa cotizada al reservar (lib/pricing.ts)
+  gymMembership      String?
+  hasPersonalTrainer Boolean?
+  pricingTier        String?
+  quotedPrice        Int?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
