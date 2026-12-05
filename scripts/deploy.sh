@@ -1,20 +1,13 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
-# Deploy de nutri-app en la VPS. Mismo patron que las otras apps:
-# /root/deploy_nutri.sh es el lanzador y este script vive versionado en el repo.
+# Deploy de nutri-app en la VPS (estándar OPS-002).
+# La app corre como app-nutri-app.service (usuario deploy-nutri-app) desde
+# /srv/apps/nutri-app/current. El deploy unificado hace fetch de origin/main,
+# compila como el usuario de servicio, crea un release nuevo, reinicia la unidad,
+# verifica salud y hace rollback automático si falla.
 #
-# Uso (en la VPS): bash /root/deploy_nutri.sh
-#   o directamente: bash /root/apps/nutri-app/scripts/deploy.sh
+# Uso (en la VPS, como root): bash /root/deploy_nutri.sh
+#   equivalente a: /usr/local/sbin/app-deploy nutri-app
 
-cd /root/apps/nutri-app
-
-git fetch origin
-git reset --hard origin/main
-
-pnpm install --frozen-lockfile
-pnpm build
-
-pm2 reload nutri-app --update-env
-
-echo "==> Deploy completo: $(git log --oneline -1)"
+exec /usr/local/sbin/app-deploy nutri-app "$@"

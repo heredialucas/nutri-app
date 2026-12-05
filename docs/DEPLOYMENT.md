@@ -121,15 +121,19 @@ Esto crea:
 
 ## Despliegue en VPS (auto-hospedado)
 
-El proyecto se despliega en la VPS con PM2 + Nginx. El script `scripts/deploy.sh`
-automatiza el flujo (pull/build/restart).
+El proyecto corre en la VPS con systemd + Nginx (estándar OPS-002). PM2 root ya no se usa.
 
 ```bash
-# En la VPS, desde el directorio de la app
-bash scripts/deploy.sh
+# En la VPS, como root
+bash /root/deploy_nutri.sh        # = /usr/local/sbin/app-deploy nutri-app
 ```
 
-- App en `/root/apps/nutri-app`, Puerto `3005`, PM2 `nutri-app`.
+- Unidad `app-nutri-app.service`, usuario `deploy-nutri-app` (sin sudo, nologin), puerto `127.0.0.1:3005`.
+- Releases en `/srv/apps/nutri-app/releases/<ts>`; `current` y `previous` son symlinks. La config está en `/srv/apps/nutri-app/app.conf` (branch `main`).
+- `app-deploy` compila como el usuario de servicio, cambia `current` de forma atómica, reinicia la unidad y verifica HTTP. Si el healthcheck falla, vuelve solo a `previous`.
+- Rollback manual: `ln -sfn "$(readlink /srv/apps/nutri-app/previous)" /srv/apps/nutri-app/current && systemctl restart app-nutri-app`.
+- **Memoria**: la VPS no tiene swap fijo y el `next build` necesita más de ~1 GB libre. Si el build termina con `Killed` / código 137 (OOM), el sitio sigue en el release anterior. Para reintentar, activar un swap temporal (`fallocate -l 2G /swapfile-build && chmod 600 /swapfile-build && mkswap /swapfile-build && swapon /swapfile-build`), correr el deploy y después quitarlo (`swapoff /swapfile-build && rm /swapfile-build`).
+- **Migraciones**: el deploy no corre migraciones. Aplicarlas antes desde local con el túnel (ver "Prisma Migration Workflow" en `AGENTS.md`). El código nuevo tiene que poder correr con el schema ya migrado.
 - Nginx: `mauroacosta.com` (canónico), `www` y `nutricion` redirigen al canónico.
 - `NEXT_PUBLIC_APP_URL=https://mauroacosta.com`.
 - Plantillas de nginx versionadas en `deploy/nginx/` (los certificados los
