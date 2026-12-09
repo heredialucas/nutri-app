@@ -123,6 +123,24 @@ Esto crea:
 
 El proyecto corre en la VPS con systemd + Nginx (estándar OPS-002). PM2 root ya no se usa.
 
+### Deploy automático (OPS-003)
+
+**Mergear o pushear a `main` despliega solo en producción.** El workflow
+`.github/workflows/deploy.yml` entra a la VPS por SSH como `gh-deploy`, con una clave que solo
+puede ejecutar `app-deploy nutri-app` (build, release atómico, healthcheck y rollback automático).
+
+- Los commits que solo tocan `*.md` o `docs/**` no disparan deploy.
+- Redeploy manual: GitHub → *Actions → Deploy VPS → Run workflow*.
+- Si el build o el healthcheck fallan, el job queda rojo y el sitio sigue en el release anterior.
+  El log completo queda en la VPS en `/var/log/app-deploy-gh/nutri-app.log` (el repo es público:
+  a GitHub solo llegan las líneas de progreso).
+- **Migraciones de Prisma: aplicarlas ANTES de mergear** (ver "Prisma Migration Workflow" en
+  `AGENTS.md`). El deploy no corre migraciones.
+- Secrets del repo: `VPS_HOST`, `VPS_DEPLOY_KEY`, `VPS_KNOWN_HOSTS`. Spec completa:
+  `jota-distribuciones/back/docs/specs/OPS-003-deploy-automatico-desde-main.md`.
+
+### Deploy manual (sigue disponible)
+
 ```bash
 # En la VPS, como root
 bash /root/deploy_nutri.sh        # = /usr/local/sbin/app-deploy nutri-app

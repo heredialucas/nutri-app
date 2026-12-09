@@ -135,6 +135,7 @@ Los documentos `sistema_gestion_stock.md`, `NEW_STRUCTURE.md` y `EXPLICACION_SCH
 - Prisma adapter requires `DIRECT_URL` for migrations, separate from app `DATABASE_URL`
 - No TypeScript strict mode; ESLint extends `next/core-web-vitals` + `next/typescript`
 - Always run `pnpm prisma generate` after modifying schema.prisma
+- **Push/merge a `main` despliega a producción (mauroacosta.com)** vía GitHub Actions (OPS-003, ver `docs/DEPLOYMENT.md`). Aplicar migraciones antes del merge; commits solo de `*.md`/`docs/**` no despliegan.
 
 ## Progreso de implementación
 
