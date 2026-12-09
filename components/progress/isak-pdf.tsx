@@ -1,7 +1,7 @@
 "use client";
 
 import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import autoTable, { type UserOptions } from "jspdf-autotable";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -73,13 +73,35 @@ export function IsakPdfButton({
       const pageWidth = doc.internal.pageSize.getWidth();
       const margin = 14;
       const contentWidth = pageWidth - margin * 2;
+      const pageHeight = doc.internal.pageSize.getHeight();
+
+      // Dibuja encabezado/pie una sola vez por página (también en páginas que agrega autoTable).
+      const chromed = new Set<number>();
+      const chromeOnce = () => {
+        const current = doc.getCurrentPageInfo().pageNumber;
+        if (chromed.has(current)) return;
+        chromed.add(current);
+        drawPageChrome(doc, paciente, fecha, logoDataUrl);
+        doc.setFillColor(...GREEN);
+        doc.rect(0, 0, pageWidth, 4, "F");
+      };
+      const newPage = () => {
+        doc.addPage();
+        chromeOnce();
+      };
+      const tableBase = (left: number, fontSize: number): Partial<UserOptions> => ({
+        theme: "striped",
+        margin: { top: 24, left, right: left, bottom: 18 },
+        styles: { font: "helvetica", fontSize, textColor: DARK, cellPadding: 2.2, lineColor: [224, 232, 226], lineWidth: 0.15, valign: "middle" },
+        headStyles: { fillColor: GREEN, textColor: [255, 255, 255], fontStyle: "bold" },
+        alternateRowStyles: { fillColor: [247, 250, 248] },
+        didDrawPage: chromeOnce,
+      });
 
       // ────────────────────────────────────────────────────────────
       // PÁGINA 1: INFORME VISUAL COMPARATIVO (referencia ISAK metry)
       // ────────────────────────────────────────────────────────────
-      drawPageChrome(doc, paciente, fecha, logoDataUrl);
-      doc.setFillColor(...GREEN);
-      doc.rect(0, 0, pageWidth, 4, "F");
+      chromeOnce();
 
       doc.setTextColor(...GREEN);
       doc.setFont("helvetica", "bold");
@@ -216,10 +238,7 @@ export function IsakPdfButton({
       // ────────────────────────────────────────────────────────────
       // PÁGINA 2: PLIEGUES Y PERÍMETROS COMPARADOS + MEDICIONES
       // ────────────────────────────────────────────────────────────
-      doc.addPage();
-      drawPageChrome(doc, paciente, fecha, logoDataUrl);
-      doc.setFillColor(...GREEN);
-      doc.rect(0, 0, pageWidth, 4, "F");
+      newPage();
 
       let p2Y = 16;
       drawSectionBanner(doc, "Comparativa de pliegues cutáneos (mm) y perímetros (cm)", margin, p2Y, contentWidth);
@@ -244,29 +263,27 @@ export function IsakPdfButton({
       drawSectionBanner(doc, "Detalle de mediciones y composición tisular", margin, p2Y, contentWidth);
       p2Y += 10;
 
+      const prevRes = previous?.result ?? null;
+      const row = (tipo: string, sitio: string, cur: number | null | undefined, prev: number | null | undefined, unit: string) =>
+        [tipo, sitio, valueCell(cur, unit), valueCell(prev, unit), diffCell(cur, prev, unit)];
+
       const detailRows = [
-        ...result.adiposidad.porPliegue.map((s) => {
-          const prevV = previous?.result.adiposidad.porPliegue.find((p) => p.nombre === s.nombre)?.valor;
-          const diff = prevV != null ? `${s.valor - prevV > 0 ? "+" : ""}${(s.valor - prevV).toFixed(1)} mm` : "—";
-          return ["Pliegue", s.nombre, `${s.valor} mm`, prevV != null ? `${prevV} mm` : "—", diff];
-        }),
-        [
-          "Pliegues",
-          "Sumatorio 6 pliegues",
-          result.sumatorio6Pliegues != null ? `${result.sumatorio6Pliegues} mm` : "—",
-          previous?.result.sumatorio6Pliegues != null ? `${previous.result.sumatorio6Pliegues} mm` : "—",
-          result.sumatorio6Pliegues != null && previous?.result.sumatorio6Pliegues != null
-            ? `${result.sumatorio6Pliegues - previous.result.sumatorio6Pliegues > 0 ? "+" : ""}${(result.sumatorio6Pliegues - previous.result.sumatorio6Pliegues).toFixed(1)} mm`
-            : "—",
-        ],
-        ...result.mediciones.perimetros.map((s) => {
-          const prevV = previous?.result.mediciones.perimetros.find((p) => p.nombre === s.nombre)?.valor;
-          const diff =
-            s.valor != null && prevV != null
-              ? `${s.valor - prevV > 0 ? "+" : ""}${(s.valor - prevV).toFixed(1)} cm`
-              : "—";
-          return ["Perímetro", s.nombre, s.valor != null ? `${s.valor} cm` : "—", prevV != null ? `${prevV} cm` : "—", diff];
-        }),
+        row("Datos generales", "Peso", result.datos.peso, prevRes?.datos.peso, "kg"),
+        row("Datos generales", "Talla", result.datos.talla, prevRes?.datos.talla, "cm"),
+        row("Datos generales", "IMC", result.datos.imc, prevRes?.datos.imc, "kg/m²"),
+        ...result.adiposidad.porPliegue.map((s) =>
+          row("Pliegue", s.nombre, s.valor, prevRes?.adiposidad.porPliegue.find((p) => p.nombre === s.nombre)?.valor, "mm")
+        ),
+        row("Pliegues", "Sumatorio 6 pliegues", result.sumatorio6Pliegues, prevRes?.sumatorio6Pliegues, "mm"),
+        ...result.mediciones.perimetros.map((s) =>
+          row("Perímetro", s.nombre, s.valor, prevRes?.mediciones.perimetros.find((p) => p.nombre === s.nombre)?.valor, "cm")
+        ),
+        row("Perímetro corregido", "Brazo (descontando pliegue)", result.distribucion.brazoCorregido, prevRes?.distribucion.brazoCorregido, "cm"),
+        row("Perímetro corregido", "Muslo (descontando pliegue)", result.distribucion.musloCorregido, prevRes?.distribucion.musloCorregido, "cm"),
+        row("Perímetro corregido", "Pierna (descontando pliegue)", result.distribucion.piernaCorregida, prevRes?.distribucion.piernaCorregida, "cm"),
+        row("Diámetro óseo", "Biepicondíleo de húmero · codo", result.diametros.humerusBreadth, prevRes?.diametros.humerusBreadth, "mm"),
+        row("Diámetro óseo", "Biestiloideo de muñeca · radio-cúbito", result.diametros.biStyloidWrist, prevRes?.diametros.biStyloidWrist, "mm"),
+        row("Diámetro óseo", "Biepicondíleo de fémur · rodilla", result.diametros.femurBreadth, prevRes?.diametros.femurBreadth, "mm"),
       ];
 
       autoTable(doc, {
@@ -274,7 +291,7 @@ export function IsakPdfButton({
         head: [["Tipo", "Sitio", "Actual", prevDateLabel ?? "Anterior", "Diferencia"]],
         body: detailRows,
         theme: "striped",
-        margin: { left: margin, right: margin },
+        margin: { top: 24, left: margin, right: margin, bottom: 18 },
         styles: {
           font: "helvetica",
           fontSize: 7.5,
@@ -285,6 +302,7 @@ export function IsakPdfButton({
         },
         headStyles: { fillColor: GREEN, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: [247, 250, 248] },
+        didDrawPage: chromeOnce,
       });
 
       const afterTableY = (doc.lastAutoTable?.finalY ?? p2Y + 80) + 8;
@@ -296,14 +314,134 @@ export function IsakPdfButton({
           ["Masa adiposa (Kerr)", `${result.fraccionamiento.masaAdiposaKg ?? "—"} kg (${result.fraccionamiento.masaAdiposaPct ?? "—"}%)`, `Zona predominante: ${result.zonas.adiposo.predominante ?? "—"}`],
           ["Masa muscular (Lee)", `${result.fraccionamiento.masaMuscularKg ?? "—"} kg (${result.fraccionamiento.masaMuscularPct ?? "—"}%)`, `Zona predominante: ${result.zonas.muscular.predominante ?? "—"}`],
           ["Masa ósea (Rocha)", `${result.fraccionamiento.masaOseaKg ?? "—"} kg (${result.fraccionamiento.masaOseaPct ?? "—"}%)`, "Basada en diámetros óseos"],
-          ["Gasto energético", `MB: ${result.gastoEnergetico.metabolismoBasal ?? "—"} kcal · GET: ${result.gastoEnergetico.gastoTotal ?? "—"} kcal`, result.gastoEnergetico.nivelActividad],
+          ["Otros tejidos", `${result.fraccionamiento.otrosTejidosKg ?? "—"} kg (${result.fraccionamiento.otrosPct ?? "—"}%)`, "Modelo de 5 componentes (Ross y Kerr)"],
+          ["Masa grasa (bicompartimental)", `${result.bicompartimental.masaGrasaKg ?? "—"} kg (${result.bicompartimental.masaGrasaPct ?? "—"}%)`, `Masa libre de grasa: ${result.bicompartimental.masaLibreGrasaKg ?? "—"} kg`],
+          ["Metabolismo basal", `${result.gastoEnergetico.metabolismoBasal ?? "—"} kcal`, result.gastoEnergetico.metodo],
+          ["Gasto energético total", `${result.gastoEnergetico.gastoTotal ?? "—"} kcal${result.gastoEnergetico.pal != null ? ` · PAL ${fmtNum(result.gastoEnergetico.pal, 2)}` : ""}`, result.gastoEnergetico.nivelActividad],
         ],
         theme: "plain",
-        margin: { left: margin, right: margin },
+        margin: { top: 24, left: margin, right: margin, bottom: 18 },
         styles: { font: "helvetica", fontSize: 7.5, textColor: DARK, cellPadding: 2 },
         headStyles: { fillColor: GREEN, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: LIGHT },
+        didDrawPage: chromeOnce,
       });
+
+      // ────────────────────────────────────────────────────────────
+      // PÁGINA 3: LECTURA GENERAL E INDICADORES DE SALUD
+      // ────────────────────────────────────────────────────────────
+      newPage();
+      drawSectionBanner(doc, "Resumen de la evaluación", margin, 16, contentWidth);
+      const cards = [
+        ["Peso", `${fmtNum(result.datos.peso)} kg`, result.datos.imcClasificacion],
+        ["IMC", `${fmtNum(result.datos.imc)} kg/m²`, result.datos.imcClasificacion],
+        ["Masa adiposa", `${fmtNum(result.fraccionamiento.masaAdiposaPct)}%`, `${fmtNum(result.fraccionamiento.masaAdiposaKg)} kg · estimación`],
+        ["Masa muscular", `${fmtNum(result.fraccionamiento.masaMuscularPct)}%`, `${fmtNum(result.fraccionamiento.masaMuscularKg)} kg · estimación`],
+      ];
+      const cardW = (contentWidth - 9) / 4;
+      cards.forEach(([label, amount, note], index) => {
+        const cx = margin + index * (cardW + 3);
+        doc.setFillColor(...LIGHT);
+        doc.roundedRect(cx, 27, cardW, 26, 2.5, 2.5, "F");
+        doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MUTED); doc.text(label, cx + 4, 34);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...DARK); doc.text(amount, cx + 4, 43);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(6.8); doc.setTextColor(...MUTED);
+        doc.text(doc.splitTextToSize(note, cardW - 8)[0] ?? "", cx + 4, 49);
+      });
+
+      drawSectionBanner(doc, "Lectura general", margin, 60, contentWidth);
+      const waist = result.salud.find((item) => item.nombre === "Perímetro cintura");
+      autoTable(doc, {
+        startY: 70,
+        head: [["Área", "Resultado", "Interpretación", "Estado"]],
+        body: [
+          ["Relación peso-altura (IMC)", `${result.datos.imc} kg/m²`, result.datos.imcClasificacion, status(result.datos.imcClasificacion)],
+          ["Cintura", waist ? `${waist.valor} cm` : "Sin dato", waist?.interpretacion ?? "No disponible", status(waist?.interpretacion)],
+          ["Índice adiposo-muscular", result.indiceAdiposoMuscular.valor == null ? "Sin dato" : fmtNum(result.indiceAdiposoMuscular.valor, 2), result.indiceAdiposoMuscular.clasificacion, status(result.indiceAdiposoMuscular.clasificacion)],
+          ["Índice músculo/óseo", result.indiceMusculoOseo.valor == null ? "Sin dato" : fmtNum(result.indiceMusculoOseo.valor, 2), result.indiceMusculoOseo.clasificacion, status(result.indiceMusculoOseo.clasificacion)],
+        ],
+        ...tableBase(margin, 8),
+        columnStyles: { 0: { cellWidth: 46 }, 1: { cellWidth: 30 }, 2: { cellWidth: 76 } },
+      });
+      let p3Y = (doc.lastAutoTable?.finalY ?? 110) + 6;
+      p3Y = noteBox(doc, "Cómo leer este informe", "Los valores permiten comparar tu evolución entre controles. Las estimaciones y clasificaciones son orientativas y se interpretan durante la consulta, nunca como diagnóstico aislado.", margin, p3Y, contentWidth, 24, newPage) + 8;
+
+      if (p3Y > pageHeight - 70) { newPage(); p3Y = 16; }
+      drawSectionBanner(doc, "Indicadores de salud y referencias", margin, p3Y, contentWidth);
+      const healthRows = result.salud.map((item) => [item.nombre, String(item.valor), item.unidad || "—", item.rangoSaludable, status(item.interpretacion), item.interpretacion]);
+      healthRows.push(["Índice adiposo-muscular", result.indiceAdiposoMuscular.valor == null ? "Sin dato" : fmtNum(result.indiceAdiposoMuscular.valor, 2), "—", "< 0,35 muy bueno · 0,35–0,45 bueno · 0,46–0,55 aceptable", status(result.indiceAdiposoMuscular.clasificacion), result.indiceAdiposoMuscular.clasificacion]);
+      healthRows.push(["Índice músculo/óseo", result.indiceMusculoOseo.valor == null ? "Sin dato" : fmtNum(result.indiceMusculoOseo.valor, 2), "—", "< 2,01 muy bajo · 2,01–2,11 bajo · 2,11–2,78 medio · 2,78–2,96 alto · > 2,96 muy alto", status(result.indiceMusculoOseo.clasificacion), result.indiceMusculoOseo.clasificacion]);
+      autoTable(doc, {
+        startY: p3Y + 10,
+        head: [["Indicador", "Valor", "Unidad", "Referencia", "Estado", "Lectura"]],
+        body: healthRows,
+        ...tableBase(margin, 7.3),
+        columnStyles: { 0: { cellWidth: 32 }, 1: { cellWidth: 16 }, 2: { cellWidth: 14 }, 3: { cellWidth: 46 }, 4: { cellWidth: 26 } },
+      });
+      noteBox(doc, "Importante", "Un rango de referencia no reemplaza la valoración clínica. Edad, sexo, antecedentes, objetivos y evolución modifican la lectura de cada indicador.", margin, (doc.lastAutoTable?.finalY ?? 200) + 6, contentWidth, 24, newPage);
+
+      // ────────────────────────────────────────────────────────────
+      // PÁGINA 4: EVOLUCIÓN ENTRE CONTROLES (si hay 2 o más)
+      // ────────────────────────────────────────────────────────────
+      if (sorted.length >= 2) {
+        newPage();
+        drawSectionBanner(doc, "Evolución entre controles", margin, 16, contentWidth);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MUTED);
+        doc.text("La tendencia ayuda a contextualizar cada medición y orientar el próximo objetivo.", margin, 29);
+        autoTable(doc, {
+          startY: 33,
+          head: [["Fecha", "Peso (kg)", "IMC", "Adiposa (%)", "Muscular (%)", "Σ6 pliegues (mm)", "IAM"]],
+          body: sorted.map((item) => [
+            fmtDate(item.date),
+            fmtNum(item.result.datos.peso),
+            fmtNum(item.result.datos.imc),
+            fmtNum(item.result.fraccionamiento.masaAdiposaPct),
+            fmtNum(item.result.fraccionamiento.masaMuscularPct),
+            fmtNum(item.result.sumatorio6Pliegues),
+            fmtNum(item.result.indiceAdiposoMuscular.valor, 2),
+          ]),
+          ...tableBase(margin, 8),
+        });
+        let trendY = (doc.lastAutoTable?.finalY ?? 70) + 14;
+        const trends: { title: string; unit: string; a: TrendSeries; b?: TrendSeries }[] = [
+          { title: "Peso", unit: "kg", a: { label: "Peso", color: GREEN, get: (r) => r.datos.peso } },
+          {
+            title: "Masa adiposa y muscular",
+            unit: "%",
+            a: { label: "Adiposa", color: [217, 160, 6], get: (r) => r.fraccionamiento.masaAdiposaPct },
+            b: { label: "Muscular", color: [185, 28, 28], get: (r) => r.fraccionamiento.masaMuscularPct },
+          },
+          { title: "Sumatorio de 6 pliegues", unit: "mm", a: { label: "Σ6 pliegues", color: [20, 140, 160], get: (r) => r.sumatorio6Pliegues } },
+        ];
+        const trendH = 50;
+        trends.forEach((t) => {
+          if (trendY + trendH > pageHeight - 18) { newPage(); trendY = 20; }
+          drawTrendChart(doc, t.title, sorted, t.a, t.b, margin, trendY, contentWidth, trendH, t.unit);
+          trendY += trendH + 12;
+        });
+      }
+
+      // ────────────────────────────────────────────────────────────
+      // PÁGINA FINAL: METODOLOGÍA Y OBSERVACIONES
+      // ────────────────────────────────────────────────────────────
+      newPage();
+      drawSectionBanner(doc, "Metodología y observaciones", margin, 16, contentWidth);
+      autoTable(doc, {
+        startY: 27,
+        head: [["Tema", "Detalle"]],
+        body: [
+          ["Unidades", "Pliegues y diámetros en milímetros; perímetros y talla en centímetros; peso y masas en kilogramos."],
+          ["Diámetros óseos", "Biepicondíleo de húmero (codo), biestiloideo de muñeca (radio-cúbito) y biepicondíleo de fémur (rodilla). Son medidas estructurales y no se clasifican como buenas o malas."],
+          ["Modelo corporal", "Fraccionamiento estimado según el modelo de cinco componentes de Ross y Kerr. La masa muscular utiliza el modelo de Lee et al. y la masa ósea el de Rocha."],
+          ["Índices", "Índice adiposo-muscular (masa adiposa / masa muscular) e índice músculo/óseo (masa muscular / masa ósea)."],
+          ["Perímetros corregidos", "Perímetro del segmento descontando el pliegue correspondiente; aproxima el componente muscular de brazo, muslo y pierna."],
+          ["Interpretación", "Los rangos son orientativos. La valoración debe considerar contexto clínico, objetivos, antecedentes y cambios entre controles."],
+          ["Profesional", `Informe generado para acompañar la consulta de ${PROFESSIONAL_BYLINE}.`],
+        ],
+        ...tableBase(margin, 8.5),
+        columnStyles: { 0: { cellWidth: 38, fontStyle: "bold" } },
+      });
+      noteBox(doc, "Observaciones de la evaluación", "Registrar aquí las recomendaciones y acuerdos definidos durante la consulta.", margin, (doc.lastAutoTable?.finalY ?? 100) + 10, contentWidth, 50, newPage);
 
       doc.save(`Informe-antropometrico-${paciente.replace(/\s+/g, "-")}-${fecha.replaceAll("/", "-")}.pdf`);
     } catch (error) {
@@ -747,4 +885,119 @@ function drawVerticalGroupBars(
     doc.rect(plotX + 20, y + h - 3, 3, 2, "F");
     doc.text(prevLabel, plotX + 24, y + h - 1.3);
   }
+}
+
+function valueCell(v: number | null | undefined, unit: string): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return `${v} ${unit}`;
+}
+
+function diffCell(cur: number | null | undefined, prev: number | null | undefined, unit: string): string {
+  if (cur == null || prev == null || !Number.isFinite(cur) || !Number.isFinite(prev)) return "—";
+  const d = cur - prev;
+  return `${d > 0 ? "+" : ""}${d.toFixed(1)} ${unit}`;
+}
+
+function status(value?: string) {
+  if (!value) return "Sin dato";
+  if (/obesidad|elevado|alto|sobrepeso|encima|bajo peso|muy bajo/i.test(value)) return "Para observar";
+  if (/normopeso|óptimo|saludable|bajo|bueno|aceptable|muy bueno|medio/i.test(value)) return "Dentro de referencia";
+  return "Interpretar en consulta";
+}
+
+/** Dibuja un recuadro de nota; si no entra en la página, abre una nueva. Devuelve la Y final. */
+function noteBox(doc: jsPDF, title: string, text: string, x: number, y: number, width: number, height: number, newPage: () => void) {
+  if (y + height > doc.internal.pageSize.getHeight() - 18) {
+    newPage();
+    y = 20;
+  }
+  doc.setFillColor(248, 250, 248);
+  doc.setDrawColor(214, 228, 218);
+  doc.setLineWidth(0.25);
+  doc.roundedRect(x, y, width, height, 2, 2, "FD");
+  doc.setTextColor(...DARK); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text(title, x + 5, y + 8);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MUTED);
+  doc.text(doc.splitTextToSize(text, width - 10), x + 5, y + 14);
+  return y + height;
+}
+
+type TrendSeries = { label: string; color: RGB; get: (r: IsakResult) => number | null };
+
+function drawTrendChart(
+  doc: jsPDF,
+  title: string,
+  points: { date: string; result: IsakResult }[],
+  a: TrendSeries,
+  b: TrendSeries | undefined,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  unit: string
+) {
+  const series = b ? [a, b] : [a];
+  const values = points
+    .flatMap((p) => series.map((s) => s.get(p.result)))
+    .filter((v): v is number => v != null && Number.isFinite(v));
+
+  doc.setTextColor(...DARK); doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+  doc.text(`${title} (${unit})`, x, y);
+
+  // Leyenda
+  doc.setFont("helvetica", "normal"); doc.setFontSize(7);
+  let lx = x + width;
+  [...series].reverse().forEach((s) => {
+    const tw = doc.getTextWidth(s.label);
+    lx -= tw + 7;
+    doc.setFillColor(...s.color);
+    doc.rect(lx, y - 2.4, 3, 2.4, "F");
+    doc.setTextColor(...DARK);
+    doc.text(s.label, lx + 4, y - 0.4);
+  });
+
+  if (!values.length) {
+    doc.setTextColor(...MUTED);
+    doc.text("Sin datos suficientes", x, y + 8);
+    return;
+  }
+
+  const plotX = x + 12;
+  const plotTop = y + 5;
+  const plotW = width - 16;
+  const plotBottom = y + height - 6;
+  const plotH = plotBottom - plotTop;
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const pad = (rawMax - rawMin) * 0.15 || Math.max(1, rawMax * 0.05);
+  const min = rawMin - pad;
+  const max = rawMax + pad;
+  const range = max - min || 1;
+  const px = (i: number) => plotX + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
+  const py = (v: number) => plotBottom - ((v - min) / range) * plotH;
+
+  // Ejes y guías
+  doc.setDrawColor(220, 228, 223); doc.setLineWidth(0.2);
+  doc.line(plotX, plotTop, plotX, plotBottom);
+  doc.line(plotX, plotBottom, plotX + plotW, plotBottom);
+  doc.setFontSize(6.2); doc.setTextColor(...MUTED);
+  [min, (min + max) / 2, max].forEach((tick) => {
+    doc.text(fmtNum(tick), plotX - 1.5, py(tick) + 1, { align: "right" });
+  });
+  points.forEach((p, i) => doc.text(fmtDate(p.date), px(i), plotBottom + 4, { align: "center" }));
+
+  series.forEach((s) => {
+    doc.setDrawColor(...s.color); doc.setFillColor(...s.color); doc.setLineWidth(0.7);
+    let prevPt: { x: number; y: number } | null = null;
+    points.forEach((p, i) => {
+      const v = s.get(p.result);
+      if (v == null || !Number.isFinite(v)) { prevPt = null; return; }
+      const pt = { x: px(i), y: py(v) };
+      if (prevPt) doc.line(prevPt.x, prevPt.y, pt.x, pt.y);
+      doc.circle(pt.x, pt.y, 1.1, "F");
+      doc.setFontSize(6); doc.setTextColor(...DARK);
+      doc.text(fmtNum(v), pt.x, pt.y - 2, { align: "center" });
+      prevPt = pt;
+    });
+  });
+  doc.setLineWidth(0.2);
 }
