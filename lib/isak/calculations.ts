@@ -57,7 +57,7 @@ export interface IsakInputs {
   hip?: number | null;
   midThigh?: number | null;
   calf?: number | null;
-  // Diámetros ISAK (mm)
+  // Diámetros ISAK (cm, 1 decimal — estándar ISAK con calibre pequeño)
   humerusBreadth?: number | null;
   femurBreadth?: number | null;
   biStyloidWrist?: number | null;
@@ -80,7 +80,7 @@ export interface IsakResult {
   datos: {
     peso: number;
     talla: number;
-    edad: number;
+    edad: number | null;
     genero: string;
     imc: number;
     imcClasificacion: string;
@@ -277,12 +277,14 @@ export function clasificarIam(v: number): { clasificacion: string; interpretacio
   };
 }
 
-// ── Masa ósea (Rocha / Von Döbeln, 1975) ──
-export function masaOsea(heightCm: number, wristMm?: number | null, femurMm?: number | null): number | null {
-  if (!heightCm || !wristMm || !femurMm || wristMm <= 0 || femurMm <= 0) return null;
+// ── Masa ósea (Von Döbeln modificada por Rocha, 1975) ──
+// MO (kg) = 3,02 × (talla² × biestiloideo × biepicondíleo fémur × 400)^0,712, todo en metros.
+// Los diámetros se cargan en cm (estándar ISAK) y se pasan a metros.
+export function masaOsea(heightCm: number, wristCm?: number | null, femurCm?: number | null): number | null {
+  if (!heightCm || !wristCm || !femurCm || wristCm <= 0 || femurCm <= 0) return null;
   const hM = heightCm / 100;
-  const wM = wristMm / 1000;
-  const fM = femurMm / 1000;
+  const wM = wristCm / 100;
+  const fM = femurCm / 100;
   const val = 3.02 * Math.pow(hM * hM * wM * fM * 400, 0.712);
   return Number.isFinite(val) && val > 0 ? val : null;
 }
@@ -329,16 +331,26 @@ function saludCinturaCadera(whr: number, gender: Gender): HealthIndex {
     interpretacion: whr < (gender === "FEMALE" ? 0.85 : 0.9) ? "Riesgo cardiometabólico bajo" : "Riesgo cardiometabólico elevado",
   };
 }
-function saludConicidad(c: number): HealthIndex {
+// Puntos de corte de riesgo coronario elevado: Pitanga & Lessa (2004) y revisión
+// brasileña 2011 — H: 1,25 · M ≤49 años: 1,18 · M >49 años: 1,22.
+export function corteConicidad(gender: Gender, age?: number | null): number | null {
+  if (gender === "MALE") return 1.25;
+  if (gender === "FEMALE") return age != null && age > 49 ? 1.22 : 1.18;
+  return null;
+}
+function saludConicidad(c: number, gender: Gender, age?: number | null): HealthIndex {
+  const corte = corteConicidad(gender, age);
   return {
     nombre: "Índice de conicidad",
     valor: round(c) ?? 0,
     unidad: "",
-    rangoSaludable: "1 - 1,4",
+    rangoSaludable: "H: <1,25 · M: <1,18 (≤49 a) / <1,22 (>49 a)",
     interpretacion:
-      c <= 1.0
-        ? "Distribución grasa más saludable (menor acumulación central)"
-        : "Cuanto más lejos de la unidad, más grasa acumulada a nivel central",
+      corte == null
+        ? "Sin sexo registrado: no se puede aplicar el punto de corte"
+        : c < corte
+          ? "Riesgo cardiometabólico bajo (menor acumulación central)"
+          : "Riesgo cardiometabólico elevado (mayor acumulación de grasa central)",
   };
 }
 function saludPliegueAbdominal(pliegueCm: number): HealthIndex {
@@ -384,7 +396,10 @@ export function computeIsak(inputs: IsakInputs): IsakResult {
   const masaOseaKg = masaOsea(talla, inputs.biStyloidWrist, inputs.femurBreadth);
   let otrosTejidosKg: number | null = null;
   if (masaAdiposaKg != null && masaMuscularKg != null) {
-    otrosTejidosKg = peso - masaAdiposaKg - masaMuscularKg;
+    // Residual = peso − (adiposa + muscular + ósea). Sin masa ósea, "otros" la incluye.
+    const resto = peso - masaAdiposaKg - masaMuscularKg - (masaOseaKg ?? 0);
+    // Un residual negativo es físicamente imposible: no se muestra un número falso.
+    otrosTejidosKg = resto >= 0 ? resto : null;
   }
 
   // Bicompartimental (Yuhasz)
@@ -510,7 +525,7 @@ export function computeIsak(inputs: IsakInputs): IsakResult {
   if (inputs.waist != null && inputs.hip != null && inputs.hip > 0) {
     salud.push(saludCinturaCadera(inputs.waist / inputs.hip, inputs.gender));
   }
-  if (inputs.waist != null && peso > 0 && talla > 0) salud.push(saludConicidad(indiceConicidad(inputs.waist, peso, talla)));
+  if (inputs.waist != null && peso > 0 && talla > 0) salud.push(saludConicidad(indiceConicidad(inputs.waist, peso, talla), inputs.gender, inputs.age));
   if (inputs.abdominalSF != null) salud.push(saludPliegueAbdominal(inputs.abdominalSF));
   if (Number.isFinite(bmi)) salud.push({
     nombre: "IMC", valor: round(bmi) ?? 0, unidad: "kg/m²", rangoSaludable: "18,5 - 24,9", interpretacion: bmiClass,
@@ -529,7 +544,7 @@ export function computeIsak(inputs: IsakInputs): IsakResult {
     datos: {
       peso: round(peso) ?? 0,
       talla: round(talla) ?? 0,
-      edad: inputs.age ?? 0,
+      edad: inputs.age ?? null,
       genero: generoLabel,
       imc: round(bmi) ?? 0,
       imcClasificacion: bmiClass,
@@ -595,7 +610,8 @@ export function computeIsak(inputs: IsakInputs): IsakResult {
       indicePerdidaCalor: ipc != null ? round(ipc) : null,
     },
     diametros: {
-      humerusBreadth: round(inputs.humerusBreadth ?? NaN), femurBreadth: round(inputs.femurBreadth ?? NaN),
+      humerusBreadth: round(inputs.humerusBreadth ?? NaN),
+      femurBreadth: round(inputs.femurBreadth ?? NaN),
       biStyloidWrist: round(inputs.biStyloidWrist ?? NaN),
     },
   };
@@ -639,7 +655,7 @@ export function inputsFromMeasurement(m: {
   return {
     weight: num(m.weight) ?? 0,
     height: num(m.height) ?? 0,
-   age: m.age ?? calcularEdad(m.birthDate, m.measuredAt ? new Date(m.measuredAt) : new Date()) ?? 0,
+    age: m.age ?? calcularEdad(m.birthDate, m.measuredAt ? new Date(m.measuredAt) : new Date()) ?? undefined,
     gender: (m.gender as Gender) || null,
     activityLevel: (m.activityLevel as ActivityLevel) || null,
     tricepsSF: sfInCm(m.tricepsSF),

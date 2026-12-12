@@ -33,7 +33,7 @@ export type IsakFormInput = {
     hip?: number;
     midThigh?: number;
     calf?: number;
-    // Diámetros ISAK en mm
+    // Diámetros ISAK en cm (estándar ISAK)
     humerusBreadth?: number;
     femurBreadth?: number;
     biStyloidWrist?: number;
@@ -47,7 +47,7 @@ function validateIsakInput(data: Partial<IsakFormInput>) {
             throw new Error(`${key} debe ser un número mayor que cero`);
         }
     }
-    const fields = ["tricepsSF", "subscapSF", "suprailiacSF", "abdominalSF", "thighSF", "calf", "relaxedArm", "flexedArm", "waist", "hip", "midThigh", "humerusBreadth", "femurBreadth", "biStyloidWrist"] as const;
+    const fields = ["tricepsSF", "subscapSF", "suprailiacSF", "abdominalSF", "thighSF", "calfSF", "relaxedArm", "flexedArm", "waist", "hip", "midThigh", "calf", "humerusBreadth", "femurBreadth", "biStyloidWrist"] as const;
     for (const key of fields) {
         const value = data[key];
         if (value !== undefined && value !== null && (!Number.isFinite(value) || value < 0)) {

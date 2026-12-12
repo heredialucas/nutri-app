@@ -65,13 +65,13 @@ export default async function AntropometriaPage({
 
   const buildResult = (a: any) => {
     const age = calcularEdad(patient.birthDate, new Date(a.measuredAt));
-    return computeIsak(inputsFromMeasurement({ ...a, age: age ?? 0, gender: patient.gender }));
+    return computeIsak(inputsFromMeasurement({ ...a, age: age ?? undefined, gender: patient.gender }));
   };
 
   const age = calcularEdad(patient.birthDate, new Date(selected.measuredAt));
   const inputs = inputsFromMeasurement({
     ...selected,
-    age: age ?? 0,
+    age: age ?? undefined,
     gender: patient.gender,
   });
   const result = computeIsak(inputs);

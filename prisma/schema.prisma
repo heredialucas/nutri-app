@@ -438,7 +438,7 @@ model IsakAssessment {
   midThigh   Decimal? @db.Decimal(5, 2)
   calf       Decimal? @db.Decimal(5, 2)
 
-  // Diámetros ISAK (mm)
+  // Diámetros ISAK (cm, estándar ISAK)
   humerusBreadth   Decimal? @db.Decimal(6, 2)
   femurBreadth     Decimal? @db.Decimal(6, 2)
   biStyloidWrist   Decimal? @db.Decimal(6, 2)

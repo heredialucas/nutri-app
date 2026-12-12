@@ -84,7 +84,7 @@ export function IsakReport({ result, paciente, fecha, evaluador, assessmentId, p
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             <Stat label="Masa corporal" value={`${result.datos.peso} kg`} />
             <Stat label="Talla" value={`${result.datos.talla} cm`} />
-            <Stat label="Edad" value={`${result.datos.edad} años`} />
+            <Stat label="Edad" value={result.datos.edad != null ? `${result.datos.edad} años` : "—"} />
             <Stat label="IMC" value={`${result.datos.imc} kg/m²`} />
             <Stat label="Clasificación" value={result.datos.imcClasificacion} className="col-span-2 sm:col-span-1" />
           </div>
@@ -128,6 +128,10 @@ export function IsakReport({ result, paciente, fecha, evaluador, assessmentId, p
             value={`${result.fraccionamiento.masaMuscularKg ?? "—"} kg (${result.fraccionamiento.masaMuscularPct ?? "—"} %)`}
             strong
           />
+          <Row
+            label="Masa ósea (Rocha, 1975)"
+            value={`${result.fraccionamiento.masaOseaKg ?? "—"} kg (${result.fraccionamiento.masaOseaPct ?? "—"} %)`}
+          />
           <Row label="Otros tejidos" value={`${result.fraccionamiento.otrosTejidosKg ?? "—"} kg (${result.fraccionamiento.otrosPct ?? "—"} %)`} />
         </CardContent>
       </Card>
@@ -136,7 +140,7 @@ export function IsakReport({ result, paciente, fecha, evaluador, assessmentId, p
          <CardHeader className="pb-2"><CardTitle className="text-base">Diámetros óseos seleccionados</CardTitle><p className="text-xs text-muted-foreground">Medidas estructurales para seguimiento antropométrico; no son indicadores de salud aislados.</p></CardHeader>
          <CardContent><div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{[
            ["Biepicondíleo de húmero · codo", result.diametros.humerusBreadth], ["Biestiloideo de muñeca · radio-cúbito", result.diametros.biStyloidWrist], ["Biepicondíleo de fémur · rodilla", result.diametros.femurBreadth]
-         ].map(([label, value]) => <Stat key={String(label)} label={String(label)} value={value == null ? "—" : `${value} mm`} />)}</div></CardContent>
+         ].map(([label, value]) => <Stat key={String(label)} label={String(label)} value={value == null ? "—" : `${value} cm`} />)}</div></CardContent>
        </Card>
 
       {/* Distribución adiposo-muscular */}

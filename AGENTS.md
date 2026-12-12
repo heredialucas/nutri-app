@@ -182,6 +182,8 @@ Los documentos `sistema_gestion_stock.md`, `NEW_STRUCTURE.md` y `EXPLICACION_SCH
 
 - **Mejora — Tarifas por membresía Jockey Gym Club:** fuente única `lib/pricing.ts`: general $70k/$40k; semestral/anual $50k/$35k; VIP+ $35k/$25k (primera consulta/control). Paso nuevo `/reservar/membresia` y pasos `gym`/`membership`/`trainer` en el chat `/ingresar`, para presencial y online. El precio se calcula en el servidor en `createPublicBooking` y se guarda en `appointments` (`gymMembership`, `hasPersonalTrainer`, `pricingTier`, `quotedPrice`; migración `20261204234542_add_appointment_gym_pricing`). Se muestra en el detalle del turno, el email y el WhatsApp. Sección `#tarifas` en la landing (`components/landing/landing-pricing.tsx`). En la reserva pública, `isFirstAppointment(..., { ignoreUpcoming: true })` no cuenta el turno futuro que se reemplaza.
 
+- **Fix — Antropometría ISAK (masa ósea):** los diámetros óseos (húmero, muñeca, fémur) se cargan y guardan **en cm** (estándar ISAK, 1 decimal); `masaOsea` (Rocha) los convierte a metros. Antes el form pedía mm y Mauro cargaba en cm → masa ósea ≈0,3 kg e índice músculo/óseo absurdo. Las 3 evaluaciones viejas cargadas en mm se corrigieron en la DB (÷10). Sin parches de conversión ni rangos en runtime: un dato mal cargado se corrige o se vuelve a cargar. También: "otros tejidos" resta la masa ósea, índice de conicidad con cortes Pitanga & Lessa (H 1,25 · M 1,18 ≤49 a / 1,22 >49 a), edad desconocida → `null` (no 0).
+
 ### Pendiente
 
 Ninguna. Todas las fases completadas.

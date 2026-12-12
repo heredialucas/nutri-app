@@ -70,9 +70,9 @@ const PERIMETERS: { key: string; label: string; placeholder: string }[] = [
 ];
 
 const BREADTHS: { key: string; label: string; placeholder: string; help?: string }[] = [
-    { key: "humerusBreadth", label: "Biepicondíleo de húmero", placeholder: "70", help: "Codo · mm" },
-    { key: "biStyloidWrist", label: "Biestiloideo de muñeca", placeholder: "55", help: "Radio-cúbito · mm" },
-    { key: "femurBreadth", label: "Biepicondíleo de fémur", placeholder: "95", help: "Rodilla · mm" },
+    { key: "humerusBreadth", label: "Biepicondíleo de húmero", placeholder: "7.0", help: "Codo · cm" },
+    { key: "biStyloidWrist", label: "Biestiloideo de muñeca", placeholder: "5.5", help: "Radio-cúbito · cm" },
+    { key: "femurBreadth", label: "Biepicondíleo de fémur", placeholder: "9.5", help: "Rodilla · cm" },
 ];
 
 export function IsakForm({ patientId, embedded = false, onSuccess, assessment }: IsakFormProps) {
@@ -237,7 +237,7 @@ export function IsakForm({ patientId, embedded = false, onSuccess, assessment }:
                     <div className="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-4 sm:p-5">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
-                                     <Label className="font-semibold text-base">Diámetros óseos seleccionados (mm)</Label>
+                                     <Label className="font-semibold text-base">Diámetros óseos seleccionados (cm)</Label>
                                 <p className="text-xs text-muted-foreground mt-1 max-w-xl">
                                     Medidas estructurales para comparar proporciones corporales. No indican por sí solas un estado de salud.
                                 </p>

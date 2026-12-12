@@ -17,7 +17,7 @@ function Delta({ current, previous, unit }: { current: number | null; previous: 
 
 function resultFor(item: any, patient: any): IsakResult {
   const age = calcularEdad(patient.birthDate, new Date(item.measuredAt));
-  return computeIsak(inputsFromMeasurement({ ...item, age: age ?? 0, gender: patient.gender }));
+  return computeIsak(inputsFromMeasurement({ ...item, age: age ?? undefined, gender: patient.gender }));
 }
 
 export default async function PatientAnthropometryPage() {

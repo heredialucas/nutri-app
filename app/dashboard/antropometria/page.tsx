@@ -25,7 +25,7 @@ function summarize(a: any, patient: any) {
   const age = calcularEdad(patient?.birthDate);
   const inputs = inputsFromMeasurement({
     ...a,
-    age: age ?? 0,
+    age: age ?? undefined,
     gender: patient?.gender,
   });
   const r = computeIsak(inputs);

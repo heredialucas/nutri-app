@@ -281,9 +281,9 @@ export function IsakPdfButton({
         row("Perímetro corregido", "Brazo (descontando pliegue)", result.distribucion.brazoCorregido, prevRes?.distribucion.brazoCorregido, "cm"),
         row("Perímetro corregido", "Muslo (descontando pliegue)", result.distribucion.musloCorregido, prevRes?.distribucion.musloCorregido, "cm"),
         row("Perímetro corregido", "Pierna (descontando pliegue)", result.distribucion.piernaCorregida, prevRes?.distribucion.piernaCorregida, "cm"),
-        row("Diámetro óseo", "Biepicondíleo de húmero · codo", result.diametros.humerusBreadth, prevRes?.diametros.humerusBreadth, "mm"),
-        row("Diámetro óseo", "Biestiloideo de muñeca · radio-cúbito", result.diametros.biStyloidWrist, prevRes?.diametros.biStyloidWrist, "mm"),
-        row("Diámetro óseo", "Biepicondíleo de fémur · rodilla", result.diametros.femurBreadth, prevRes?.diametros.femurBreadth, "mm"),
+        row("Diámetro óseo", "Biepicondíleo de húmero · codo", result.diametros.humerusBreadth, prevRes?.diametros.humerusBreadth, "cm"),
+        row("Diámetro óseo", "Biestiloideo de muñeca · radio-cúbito", result.diametros.biStyloidWrist, prevRes?.diametros.biStyloidWrist, "cm"),
+        row("Diámetro óseo", "Biepicondíleo de fémur · rodilla", result.diametros.femurBreadth, prevRes?.diametros.femurBreadth, "cm"),
       ];
 
       autoTable(doc, {
