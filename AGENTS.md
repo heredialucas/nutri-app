@@ -184,6 +184,8 @@ Los documentos `sistema_gestion_stock.md`, `NEW_STRUCTURE.md` y `EXPLICACION_SCH
 
 - **Fix — Antropometría ISAK (masa ósea):** los diámetros óseos (húmero, muñeca, fémur) se cargan y guardan **en cm** (estándar ISAK, 1 decimal); `masaOsea` (Rocha) los convierte a metros. Antes el form pedía mm y Mauro cargaba en cm → masa ósea ≈0,3 kg e índice músculo/óseo absurdo. Las 3 evaluaciones viejas cargadas en mm se corrigieron en la DB (÷10). Sin parches de conversión ni rangos en runtime: un dato mal cargado se corrige o se vuelve a cargar. También: "otros tejidos" resta la masa ósea, índice de conicidad con cortes Pitanga & Lessa (H 1,25 · M 1,18 ≤49 a / 1,22 >49 a), edad desconocida → `null` (no 0).
 
+- **Mejora — PDF ISAK con diseño Canva:** el exportable replica el informe aprobado por Mauro en Canva (5 páginas: resumen, índices y referencias, mediciones, composición tisular y energía, metodología y observaciones; + página de evolución si hay 2+ controles). Generador puro en `lib/isak/pdf-report.ts` (deps inyectadas: fuentes, logo, rasterizado SVG), botón en `components/progress/isak-pdf.tsx`. Fuentes Inter y Montserrat (OFL) en `public/fonts/`, registradas por `lib/pdf-fonts.ts`.
+
 ### Pendiente
 
 Ninguna. Todas las fases completadas.
