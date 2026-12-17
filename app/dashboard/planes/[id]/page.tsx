@@ -12,6 +12,8 @@ import { getCurrentUser, isPatientUser } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlanExportButton } from "@/components/nutrition-plans/plan-export-button";
+import { toPlanPdfInput } from "@/lib/plan-pdf-data";
+import { shoppingListService } from "@/services/shopping-list-service";
 
 interface Props {
     params: Promise<{ id: string }>;
@@ -47,6 +49,15 @@ export default async function PlanDetailPage({ params }: Props) {
     const planPatients = (plan as any)?.patients?.map((p: any) => p.patient) ?? [];
     const patientIds = (plan as any)?.patients?.map((p: any) => p.patientId) ?? [];
     const names = planPatients.map((p: any) => `${p.firstName} ${p.lastName}`).join(", ");
+    const shoppingLists = await shoppingListService.list({ nutritionPlanId: plan.id });
+    const recipeUsage: Record<string, string[]> = {};
+    for (const day of (plan as any).days ?? []) {
+        for (const meal of day.meals ?? []) {
+            if (!meal.recipeId) continue;
+            const dayLabel = String(day.label).replace(/^d[ií]a\s*\d+\s*[-–—:]\s*/i, "");
+            (recipeUsage[meal.recipeId] ??= []).push(`${dayLabel} · ${meal.label}`);
+        }
+    }
 
     return (
         <div className="space-y-6">
@@ -85,46 +96,11 @@ export default async function PlanDetailPage({ params }: Props) {
                     <PlanExportButton
                         variant="outline"
                         label="Exportar PDF"
-                        data={{
-                            title: plan.title,
-                            description: plan.description,
+                        data={toPlanPdfInput(plan, {
                             patientName: names || "Paciente",
                             professionalName: user.fullName || "Mauro Acosta",
-                            calorieTarget: plan.calorieTarget,
-                            proteinTarget: plan.proteinTarget,
-                            carbTarget: plan.carbTarget,
-                            fatTarget: plan.fatTarget,
-                            notes: plan.notes,
-                            tips: plan.tips,
-                            startDate: plan.startDate ? new Date(plan.startDate).toISOString() : null,
-                            days: (plan.days || []).map((d: any) => ({
-                                label: d.label,
-                                meals: (d.meals || []).map((m: any) => ({
-                                    label: m.label,
-                                    title: m.title,
-                                    notes: m.notes,
-                                    foods: (m.foods || []).map((f: any) => ({
-                                        name: f.name,
-                                        quantity: f.quantity,
-                                        unit: f.unit,
-                                        equivalence: f.equivalence,
-                                        notes: f.notes,
-                                    })),
-                                })),
-                            })),
-                            supplements: (plan.supplements || []).map((s: any) => ({
-                                name: s.name,
-                                dosage: s.dosage,
-                                timing: s.timing,
-                                frequency: s.frequency,
-                                notes: s.notes,
-                            })),
-                            recipes: (plan.recipes || []).map((r: any) => ({
-                                title: r.title,
-                                ingredients: r.ingredients,
-                                instructions: r.instructions,
-                            })),
-                        }}
+                            shoppingLists,
+                        })}
                     />
                     <PlanActions
                         planId={plan.id}
@@ -136,9 +112,8 @@ export default async function PlanDetailPage({ params }: Props) {
             <PlanPreview plan={plan as any} />
 
             <PlanAIActions
-                plan={plan as any}
-                patientId={patientIds[0]}
                 planId={plan.id}
+                hasRecipes={((plan as any).recipes ?? []).length > 0}
             />
 
             <Card>
@@ -156,7 +131,7 @@ export default async function PlanDetailPage({ params }: Props) {
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <PlanRecipes recipes={(plan as any).recipes ?? []} />
+                    <PlanRecipes recipes={(plan as any).recipes ?? []} usedIn={recipeUsage} />
                 </CardContent>
             </Card>
         </div>

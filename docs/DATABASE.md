@@ -135,13 +135,19 @@ Jerarquía: `NutritionPlan` → `NutritionPlanDay` → `Meal` → `MealFood`.
 | status | DRAFT / PUBLISHED / ARCHIVED |
 | pdfUrl | URL del PDF generado |
 
+`Meal.recipeId` (opcional, `ON DELETE SET NULL`) vincula una comida con la receta que la prepara; el PDF del plan muestra la etiqueta "Receta · pág. N" en esa comida. Al editar el plan las comidas se recrean, por eso el editor reenvía `recipeId`.
+
 ### Recipe
 
 Receta creada por el profesional. Campos: `title`, `description`, `ingredients`, `instructions`, `imageUrl`.
 
+- `ingredients`: un ingrediente por línea con el formato `Nombre | cantidad` (ej. `Carne picada magra | 150 g`). `lib/recipe-format.ts` también entiende texto libre de recetas viejas.
+- `instructions`: un paso por línea, sin numerar.
+- `imageUrl`: foto generada con IA (OpenAI) y subida a Cloudinary (`mauro-acosta/recipes`).
+
 ### ShoppingList / ShoppingListItem
 
-Lista de compras asociada a un paciente y/o plan alimentario.
+Lista de compras asociada a un paciente y/o plan alimentario. `ShoppingListItem.category` (opcional) agrupa la lista del PDF del plan: Frutas, Verduras y hortalizas, Proteínas y huevos, Lácteos, Cereales y legumbres, Despensa y extras.
 
 ## Modelos de seguimiento
 

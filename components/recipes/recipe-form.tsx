@@ -112,11 +112,11 @@ export function RecipeForm({ recipe }: RecipeFormProps) {
                             id="ingredients"
                             value={ingredients}
                             onChange={(e) => setIngredients(e.target.value)}
-                            placeholder={"200g pechuga de pollo\n1 taza de arroz\n100g brócoli\n2 cdas de aceite de oliva"}
+                            placeholder={"Pechuga de pollo | 200 g\nArroz integral cocido | 150 g\nBrócoli | 100 g\nAceite de oliva | 10 ml"}
                             rows={8}
                         />
                         <p className="text-xs text-muted-foreground">
-                            Un ingrediente por línea. Podés incluir cantidades y unidades.
+                            Un ingrediente por línea, con el formato "Nombre | cantidad" (así se arma la tabla del PDF del plan).
                         </p>
                     </div>
                 </CardContent>
@@ -133,7 +133,7 @@ export function RecipeForm({ recipe }: RecipeFormProps) {
                             id="instructions"
                             value={instructions}
                             onChange={(e) => setInstructions(e.target.value)}
-                            placeholder={"1. Cocinar el arroz según instrucciones del paquete.\n2. Saltear el pollo con aceite.\n3. Mezclar con el brócoli al vapor."}
+                            placeholder={"Cociná el arroz según las indicaciones del paquete.\nSalteá el pollo con el aceite.\nMezclá con el brócoli al vapor."}
                             rows={10}
                         />
                     </div>

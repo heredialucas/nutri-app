@@ -216,7 +216,8 @@ Reglas estrictas:
 - Las porciones deben ser realistas y específicas.
 - Generá exactamente 7 días (de Lunes a Domingo).
 - Cada día debe incluir EXACTAMENTE las comidas indicadas en la configuración del plan (respetando sus nombres y orden, sin agregar comidas no solicitadas, especialmente si el paciente realiza ayuno intermitente).
-- Cada comida debe tener entre 3 y 6 alimentos.
+- Las comidas principales (desayuno, almuerzo, merienda, cena) deben tener entre 4 y 5 alimentos. Las colaciones chicas ("Media mañana", "Colación") llevan sólo 1 o 2 alimentos simples (ej. una fruta + un yogur o frutos secos).
+- Para cada alimento, si hace falta una indicación de cocción o combinación, ponela corta en "notes" (ej. "Revueltos o a la plancha", "En cubos", "Zapallito, zanahoria y morrón"); si no hace falta, dejá "notes" vacío.
 - Para cada comida, indicá en "title" un nombre corto y apetitoso del plato o preparación principal (2 a 6 palabras, sin el nombre de la comida). Ejemplos: "Fajitas integrales rellenas", "Bowl de avena con frutos rojos", "Pollo al horno con batatas", "Tostadas con palta y huevo". Si la comida combina varios alimentos sin un plato definido, resumila igualmente (ej. "Yogur con frutas y granola").
 - Incluí variaciones entre los días para no ser monótono.
 - Considerá la actividad física del paciente para ajustar porciones.
@@ -300,7 +301,7 @@ FORMATO DE RESPUESTA - JSON con la siguiente estructura exacta:
 
 {
   "title": "Título descriptivo del plan",
-  "description": "Breve descripción del enfoque nutricional del plan",
+  "description": "Texto para el paciente, en segunda persona con voseo y tono cercano, de 2 o 3 oraciones (máx. 320 caracteres), que explique el enfoque del plan. Ej: Plan variado de cinco comidas diarias, con preparaciones prácticas y nutritivas: priorizamos proteínas, hidratos de buena calidad y grasas saludables para acompañar tu entrenamiento. Las cantidades se ajustan según tu evolución y tu hambre.",
   "calorieTarget": ${options.calorieTarget},
   "dailyCalories": <número entero, kcal diarias totales>,
   "dailyProtein": <número entero, gramos de proteína diarios>,

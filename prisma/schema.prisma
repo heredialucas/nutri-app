@@ -535,9 +535,11 @@ model Meal {
   title     String?
   mealOrder Int
   notes     String?
+  recipeId  String?  @db.Uuid
 
-  day   NutritionPlanDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
-  foods MealFood[]
+  day    NutritionPlanDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  recipe Recipe?          @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  foods  MealFood[]
 
   @@map("meals")
 }
@@ -592,6 +594,7 @@ model Recipe {
 
   professional  User           @relation("CreatedRecipes", fields: [professionalId], references: [id])
   nutritionPlan NutritionPlan? @relation(fields: [nutritionPlanId], references: [id], onDelete: SetNull)
+  meals         Meal[]
 
   @@map("recipes")
 }
@@ -615,6 +618,7 @@ model ShoppingListItem {
   name      String
   quantity  String?
   unit      String?
+  category  String?
   isChecked Boolean @default(false)
 
   list ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)

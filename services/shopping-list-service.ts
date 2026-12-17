@@ -28,7 +28,7 @@ export const shoppingListService = {
         title: string;
         patientId?: string;
         nutritionPlanId?: string;
-        items?: { name: string; quantity?: string; unit?: string }[];
+        items?: { name: string; quantity?: string; unit?: string; category?: string }[];
     }) {
         return prisma.shoppingList.create({
             data: {
@@ -36,7 +36,7 @@ export const shoppingListService = {
                 patientId: data.patientId,
                 nutritionPlanId: data.nutritionPlanId,
                 items: data.items
-                    ? { create: data.items.map((item) => ({ name: item.name, quantity: item.quantity, unit: item.unit })) }
+                    ? { create: data.items.map((item) => ({ name: item.name, quantity: item.quantity, unit: item.unit, category: item.category })) }
                     : undefined,
             },
             include: { items: true },

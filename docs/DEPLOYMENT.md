@@ -26,6 +26,7 @@ Configurar en el panel de Vercel (Settings → Environment Variables):
 | `CLOUDINARY_API_SECRET` | API secret | Production, Preview |
 | `NEXT_PUBLIC_APP_URL` | URL de producción (ej: `https://tu-dominio.vercel.app`) | Production |
 | `OPENAI_API_KEY` | API key de OpenAI | Production, Preview |
+| `OPENAI_IMAGE_MODEL` | Opcional. Modelo de imagen para las fotos de recetas del plan (por defecto `gpt-image-2`; ej. `gpt-image-1-mini` para abaratar) | Production, Preview |
 | `RESEND_API_KEY` | API key de Resend para recuperación de contraseña y notificaciones | Production, Preview |
 | `RESEND_FROM_EMAIL` | Remitente verificado, ej. `Mauro Acosta <no-reply@tu-dominio.com>` | Production, Preview |
 | `NOTIFICATION_EMAIL` | Buzón donde llegan TODAS las notificaciones (`nutricionmauroacosta@gmail.com`) | Production, Preview |

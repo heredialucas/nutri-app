@@ -12,7 +12,7 @@ const planInclude = {
     days: {
         include: {
             meals: {
-                include: { foods: true },
+                include: { foods: true, recipe: { select: { id: true, title: true } } },
                 orderBy: { mealOrder: "asc" },
             },
         },
@@ -70,6 +70,7 @@ export const nutritionPlanService = {
                 title?: string;
                 mealOrder: number;
                 notes?: string;
+                recipeId?: string | null;
                 foods: {
                     name: string;
                     quantity?: string;
@@ -114,6 +115,7 @@ export const nutritionPlanService = {
                                     title: meal.title,
                                     mealOrder: meal.mealOrder,
                                     notes: meal.notes,
+                                    recipeId: meal.recipeId || undefined,
                                     foods: {
                                         create: meal.foods.map((food) => ({
                                             name: food.name,
@@ -172,6 +174,7 @@ export const nutritionPlanService = {
                 title?: string;
                 mealOrder: number;
                 notes?: string;
+                recipeId?: string | null;
                 foods: {
                     name: string;
                     quantity?: string;
@@ -227,6 +230,7 @@ export const nutritionPlanService = {
                                         title: meal.title,
                                         mealOrder: meal.mealOrder,
                                         notes: meal.notes,
+                                        recipeId: meal.recipeId || undefined,
                                         foods: {
                                             create: meal.foods.map((food) => ({
                                                 name: food.name,
