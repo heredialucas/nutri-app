@@ -432,6 +432,7 @@ export function PlanForm({ patients, initialPlan }: PlanFormProps) {
                         title: (m.title ?? "").trim() || undefined,
                         mealOrder: mi + 1,
                         notes: (m.notes ?? "").trim() || undefined,
+                        recipeId: m.recipeId || undefined,
                         foods: m.foods
                             .filter((f) => f.name.trim())
                             .map((f) => ({
@@ -536,14 +537,15 @@ export function PlanForm({ patients, initialPlan }: PlanFormProps) {
             frequency: s.frequency || "",
             notes: s.notes || "",
         })));
-        setDays(
-            (plan.days || []).map((d) => ({
+        setDays((current) =>
+            (plan.days || []).map((d, di) => ({
                 dayOrder: d.dayOrder,
                 label: d.label,
-                meals: (d.meals || []).map((m) => ({
+                meals: (d.meals || []).map((m, mi) => ({
                     label: m.label,
                     title: m.title || "",
                     mealOrder: m.mealOrder,
+                    recipeId: current[di]?.meals[mi]?.recipeId ?? null,
                     notes: m.notes || "",
                     calories: m.calories,
                     protein: m.protein,
@@ -860,24 +862,11 @@ export function PlanForm({ patients, initialPlan }: PlanFormProps) {
                 </CardContent>
             </Card>
 
-            {isEditing && (
+            {isEditing && initialPlan?.id && (
                 <PlanAIActions
-                    plan={{
-                        title,
-                        days: days.map((d) => ({
-                            label: d.label || "Día",
-                            meals: d.meals.map((m) => ({
-                                label: m.label || "Comida",
-                                foods: m.foods.map((f) => ({
-                                    name: f.name ?? "",
-                                    quantity: f.quantity ?? "",
-                                    unit: f.unit ?? "",
-                                })),
-                            })),
-                        })),
-                    }}
-                    patientId={patientIds[0]}
-                    planId={isEditing ? initialPlan.id : undefined}
+                    planId={initialPlan.id}
+                    hasRecipes={days.some((d) => d.meals.some((m) => m.recipeId))}
+                    hint="Usa la versión guardada del plan: guardá tus cambios antes de prepararlo."
                 />
             )}
 

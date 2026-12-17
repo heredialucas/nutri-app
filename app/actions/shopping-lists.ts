@@ -31,7 +31,7 @@ export async function createShoppingList(data: {
     title: string;
     patientId?: string;
     nutritionPlanId?: string;
-    items?: { name: string; quantity?: string; unit?: string }[];
+    items?: { name: string; quantity?: string; unit?: string; category?: string }[];
 }) {
     await requireAuth("plans:create");
     if (!data.title?.trim()) throw new Error("El título es obligatorio");

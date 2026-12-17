@@ -4,75 +4,46 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ChefHat, ShoppingCart, Loader2 } from "lucide-react";
+import { ImageIcon, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { generateRecipesFromPlan } from "@/app/actions/ai-recipes";
-import { generateShoppingListFromPlanAI } from "@/app/actions/ai-shopping-lists";
-import { createRecipe, linkRecipesToPlan } from "@/app/actions/recipes";
-import { createShoppingList } from "@/app/actions/shopping-lists";
+import { describePlanAssetsResult, preparePlanAssets } from "@/lib/plan-assets-client";
 
 interface PlanAIActionsProps {
-    plan: any;
-    patientId?: string;
-    planId?: string;
+    planId: string;
+    /** Si ya hay recetas, se ofrece regenerar sus fotos. */
+    hasRecipes?: boolean;
+    /** Texto de ayuda (p. ej. en el editor: "usa la versión guardada"). */
+    hint?: string;
 }
 
-export function PlanAIActions({ plan, patientId, planId }: PlanAIActionsProps) {
+/**
+ * Prepara el material del PDF del plan: recetas vinculadas a las comidas con
+ * foto IA y lista de compras por categorías. Sólo completa lo que falta.
+ */
+export function PlanAIActions({ planId, hasRecipes = false, hint }: PlanAIActionsProps) {
     const router = useRouter();
-    const [generatingRecipes, setGeneratingRecipes] = useState(false);
-    const [generatingList, setGeneratingList] = useState(false);
-    const busy = generatingRecipes || generatingList;
+    const [running, setRunning] = useState<"all" | "images" | null>(null);
+    const [progress, setProgress] = useState("");
 
-    const handleGenerateRecipes = async () => {
-        setGeneratingRecipes(true);
+    const run = async (mode: "all" | "images") => {
+        setRunning(mode);
+        setProgress("Revisando el plan…");
         try {
-            const result = await generateRecipesFromPlan(plan, patientId);
-            const ids: string[] = [];
-            for (const recipe of result.recipes) {
-                const created = await createRecipe({
-                    title: recipe.title,
-                    description: recipe.description || undefined,
-                    ingredients: recipe.ingredients || undefined,
-                    instructions: recipe.instructions || undefined,
-                });
-                ids.push(created.id);
-            }
-            if (planId && ids.length > 0) {
-                await linkRecipesToPlan(ids, planId);
-            }
-            toast.success(
-                `${ids.length} receta${ids.length !== 1 ? "s" : ""} creada${
-                    ids.length !== 1 ? "s" : ""
-                }${planId ? " y vinculada" + (ids.length !== 1 ? "s" : "") + " al plan" : ""}`
-            );
-            router.refresh();
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Error al generar recetas");
-        } finally {
-            setGeneratingRecipes(false);
-        }
-    };
-
-    const handleGenerateShoppingList = async () => {
-        setGeneratingList(true);
-        try {
-            const result = await generateShoppingListFromPlanAI(plan);
-            await createShoppingList({
-                title: result.title,
-                patientId: patientId || undefined,
-                nutritionPlanId: planId || undefined,
-                items: result.items.map((item) => ({
-                    name: item.name,
-                    quantity: item.quantity || undefined,
-                    unit: item.unit || undefined,
-                })),
+            const result = await preparePlanAssets(planId, {
+                regenerateImages: mode === "images",
+                onProgress: setProgress,
             });
-            toast.success("Lista de compras creada. Podés verla en la sección de listas.");
+            if (result.errors.length) {
+                toast.warning(`${describePlanAssetsResult(result)} ${result.errors.join(" ")}`);
+            } else {
+                toast.success(describePlanAssetsResult(result));
+            }
             router.refresh();
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Error al generar lista de compras");
+            toast.error(error instanceof Error ? error.message : "No se pudo preparar el material del PDF");
         } finally {
-            setGeneratingList(false);
+            setRunning(null);
+            setProgress("");
         }
     };
 
@@ -81,34 +52,22 @@ export function PlanAIActions({ plan, patientId, planId }: PlanAIActionsProps) {
             <CardContent className="pt-6">
                 <div className="text-center space-y-3">
                     <p className="text-sm font-medium text-muted-foreground">
-                        ¿Querés generar recetas y lista de compras basadas en este plan?
+                        Recetas con foto, vinculadas a las comidas, y lista de compras por categorías para el PDF del plan.
                     </p>
+                    {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
                     <div className="flex flex-wrap items-center justify-center gap-3">
-                        <Button
-                            variant="outline"
-                            onClick={handleGenerateRecipes}
-                            disabled={busy}
-                        >
-                            {generatingRecipes ? (
-                                <Loader2 className="mr-2 size-4 animate-spin" />
-                            ) : (
-                                <ChefHat className="mr-2 size-4" />
-                            )}
-                            {generatingRecipes ? "Generando recetas..." : "Crear recetas del plan"}
+                        <Button variant="outline" onClick={() => run("all")} disabled={running !== null}>
+                            {running === "all" ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />}
+                            Preparar PDF completo
                         </Button>
-                        <Button
-                            variant="outline"
-                            onClick={handleGenerateShoppingList}
-                            disabled={busy}
-                        >
-                            {generatingList ? (
-                                <Loader2 className="mr-2 size-4 animate-spin" />
-                            ) : (
-                                <ShoppingCart className="mr-2 size-4" />
-                            )}
-                            {generatingList ? "Generando lista..." : "Crear lista de compras"}
-                        </Button>
+                        {hasRecipes && (
+                            <Button variant="ghost" onClick={() => run("images")} disabled={running !== null}>
+                                {running === "images" ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ImageIcon className="mr-2 size-4" />}
+                                Regenerar fotos
+                            </Button>
+                        )}
                     </div>
+                    {progress && <p className="text-xs text-muted-foreground">{progress}</p>}
                 </div>
             </CardContent>
         </Card>

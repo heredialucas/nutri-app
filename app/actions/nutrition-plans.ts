@@ -68,6 +68,7 @@ export async function createNutritionPlan(data: {
             title?: string;
             mealOrder: number;
             notes?: string;
+            recipeId?: string;
             foods: {
                 name: string;
                 quantity?: string;
@@ -130,6 +131,7 @@ export async function updateNutritionPlan(id: string, data: {
             title?: string;
             mealOrder: number;
             notes?: string;
+            recipeId?: string;
             foods: {
                 name: string;
                 quantity?: string;

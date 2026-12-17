@@ -36,6 +36,36 @@ export interface PdfFonts {
   heading: string;
 }
 
+/** Barlow Condensed para los titulares del plan alimentario (diseño Canva). */
+const DISPLAY_FONT_FILES = [
+  { file: "BarlowCondensed-Bold.ttf", family: "Barlow", style: "bold" },
+  { file: "BarlowCondensed-ExtraBold.ttf", family: "BarlowXB", style: "normal" },
+] as const;
+
+export interface PlanPdfFonts extends PdfFonts {
+  /** Titulares condensados (Barlow Condensed Bold, o la familia de títulos). */
+  display: string;
+  displayStyle: "bold" | "normal";
+  /** Titulares gigantes (Barlow Condensed ExtraBold). */
+  displayHeavy: string;
+  displayHeavyStyle: "bold" | "normal";
+}
+
+/** Registra Inter, Montserrat y Barlow Condensed. Cada familia cae a la anterior si falla. */
+export async function registerPlanPdfFonts(doc: jsPDF): Promise<PlanPdfFonts> {
+  const base = await registerPdfFonts(doc);
+  try {
+    const data = await Promise.all(DISPLAY_FONT_FILES.map((f) => loadFont(f.file)));
+    DISPLAY_FONT_FILES.forEach((f, i) => {
+      doc.addFileToVFS(f.file, data[i]);
+      doc.addFont(f.file, f.family, f.style);
+    });
+    return { ...base, display: "Barlow", displayStyle: "bold", displayHeavy: "BarlowXB", displayHeavyStyle: "normal" };
+  } catch {
+    return { ...base, display: base.heading, displayStyle: "bold", displayHeavy: base.heading, displayHeavyStyle: "bold" };
+  }
+}
+
 /** Registra Inter y Montserrat en el documento. Si fallan, usa helvetica. */
 export async function registerPdfFonts(doc: jsPDF): Promise<PdfFonts> {
   try {

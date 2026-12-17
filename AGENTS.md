@@ -186,6 +186,8 @@ Los documentos `sistema_gestion_stock.md`, `NEW_STRUCTURE.md` y `EXPLICACION_SCH
 
 - **Mejora — PDF ISAK con diseño Canva:** el exportable replica el informe aprobado por Mauro en Canva (5 páginas: resumen, índices y referencias, mediciones, composición tisular y energía, metodología y observaciones; + página de evolución si hay 2+ controles). Generador puro en `lib/isak/pdf-report.ts` (deps inyectadas: fuentes, logo, rasterizado SVG), botón en `components/progress/isak-pdf.tsx`. Fuentes Inter y Montserrat (OFL) en `public/fonts/`, registradas por `lib/pdf-fonts.ts`.
 
+- **Mejora — PDF del plan con diseño Canva + fotos IA de recetas:** `lib/plan-pdf.ts` replica el plan aprobado por Mauro ("Plan Florencia León"): portada con foto fija (`public/images/plan-cover.jpg`), "Tu plan, en simple" con donut de macros, semana de un vistazo, una página por día (colaciones en franja, grilla de comidas, etiqueta "Receta · pág. N"), lista de compras por categorías, recetas con foto (2 por página) y cierre. Titulares en Barlow Condensed (OFL, `public/fonts/`, `registerPlanPdfFonts`). Al publicar un plan creado con IA se generan recetas vinculadas a comidas (`Meal.recipeId`), sus fotos con OpenAI (`OPENAI_IMAGE_MODEL`, default `gpt-image-2`, subidas a Cloudinary) y la lista con `ShoppingListItem.category` (`app/actions/plan-assets.ts`, orquestado desde `lib/plan-assets-client.ts` en pasos cortos por el timeout de Nginx). Botón "Preparar PDF completo"/"Regenerar fotos" en detalle y edición. Ingredientes de receta con formato `Nombre | cantidad` (`lib/recipe-format.ts`). Migración `20261217170000_add_meal_recipe_and_shopping_category`. Spec: `docs/specs/PLAN_PDF_CANVA.md`.
+
 ### Pendiente
 
 Ninguna. Todas las fases completadas.

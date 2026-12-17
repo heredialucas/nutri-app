@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { parseIngredients, parseSteps } from "@/lib/recipe-format";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -181,7 +182,7 @@ export function RecipeList({ initialRecipes }: { initialRecipes: Recipe[] }) {
                                         Ingredientes
                                     </p>
                                     <p className="text-sm text-muted-foreground whitespace-pre-line">
-                                        {viewing.ingredients}
+                                        {parseIngredients(viewing.ingredients).map((i) => (i.quantity ? `${i.name}: ${i.quantity}` : i.name)).join("\n")}
                                     </p>
                                 </div>
                             )}
@@ -191,7 +192,7 @@ export function RecipeList({ initialRecipes }: { initialRecipes: Recipe[] }) {
                                         Preparación
                                     </p>
                                     <p className="text-sm text-muted-foreground whitespace-pre-line">
-                                        {viewing.instructions}
+                                        {parseSteps(viewing.instructions).map((step, n) => `${n + 1}. ${step}`).join("\n")}
                                     </p>
                                 </div>
                             )}

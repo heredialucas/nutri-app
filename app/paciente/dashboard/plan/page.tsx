@@ -7,6 +7,8 @@ import { UtensilsCrossed, ShoppingCart, BookOpen, Lightbulb, ChevronDown, Chevro
 import Link from "next/link";
 import { PlanExportButton } from "@/components/nutrition-plans/plan-export-button";
 import { PROFESSIONAL_BYLINE, PROFESSIONAL_NAME } from "@/lib/branding";
+import { toPlanPdfInput } from "@/lib/plan-pdf-data";
+import { parseIngredients, parseSteps } from "@/lib/recipe-format";
 
 export default async function PlanPage() {
     const user = await getCurrentUser();
@@ -54,46 +56,11 @@ export default async function PlanPage() {
                         <h3 className="text-base font-semibold text-[#1a1a1a] m-0 break-words leading-snug min-w-0">{activePlan.title}</h3>
                         <div className="sm:shrink-0 sm:ml-3">
                             <PlanExportButton
-                                data={{
-                                    title: activePlan.title,
-                                    description: activePlan.description,
+                                data={toPlanPdfInput(activePlan, {
                                     patientName: `${patient.firstName} ${patient.lastName}`,
-                                    professionalName: "Mauro Acosta",
-                                    calorieTarget: activePlan.calorieTarget,
-                                    proteinTarget: activePlan.proteinTarget,
-                                    carbTarget: activePlan.carbTarget,
-                                    fatTarget: activePlan.fatTarget,
-                                     notes: null,
-                                    tips: activePlan.tips,
-                                    startDate: activePlan.startDate ? new Date(activePlan.startDate).toISOString() : null,
-                                    days: (activePlan.days || []).map((d: any) => ({
-                                        label: d.label,
-                                        meals: (d.meals || []).map((m: any) => ({
-                                            label: m.label,
-                                            title: m.title,
-                                            notes: m.notes,
-                                            foods: (m.foods || []).map((f: any) => ({
-                                                name: f.name,
-                                                quantity: f.quantity,
-                                                unit: f.unit,
-                                                equivalence: f.equivalence,
-                                                notes: f.notes,
-                                            })),
-                                        })),
-                                    })),
-                                    supplements: (activePlan.supplements || []).map((s: any) => ({
-                                        name: s.name,
-                                        dosage: s.dosage,
-                                        timing: s.timing,
-                                        frequency: s.frequency,
-                                        notes: s.notes,
-                                    })),
-                                    recipes: (activePlan.recipes || []).map((r: any) => ({
-                                        title: r.title,
-                                        ingredients: r.ingredients,
-                                        instructions: r.instructions,
-                                    })),
-                                }}
+                                    professionalName: PROFESSIONAL_NAME,
+                                    shoppingLists: shoppingLists.filter((l) => l.nutritionPlanId === activePlan.id),
+                                })}
                                 label="Descargar mi plan (PDF)"
                                 className="w-full sm:w-auto"
                             />
@@ -328,13 +295,17 @@ export default async function PlanPage() {
                                     {recipe.ingredients && (
                                         <div>
                                             <p className="text-xs font-semibold text-[#1a1a1a] m-0 mb-1 uppercase tracking-wide">Ingredientes</p>
-                                            <p className="text-sm text-[#666] m-0 whitespace-pre-line">{recipe.ingredients}</p>
+                                            <p className="text-sm text-[#666] m-0 whitespace-pre-line">
+                                                {parseIngredients(recipe.ingredients).map((i) => (i.quantity ? `${i.name}: ${i.quantity}` : i.name)).join("\n")}
+                                            </p>
                                         </div>
                                     )}
                                     {recipe.instructions && (
                                         <div>
                                             <p className="text-xs font-semibold text-[#1a1a1a] m-0 mb-1 uppercase tracking-wide">Preparación</p>
-                                            <p className="text-sm text-[#666] m-0 whitespace-pre-line">{recipe.instructions}</p>
+                                            <p className="text-sm text-[#666] m-0 whitespace-pre-line">
+                                                {parseSteps(recipe.instructions).map((step, n) => `${n + 1}. ${step}`).join("\n")}
+                                            </p>
                                         </div>
                                     )}
                                     {recipe.imageUrl && (

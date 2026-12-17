@@ -16,8 +16,6 @@ import {
     Save,
     Sparkles,
     Clock,
-    ChefHat,
-    ShoppingCart,
     Loader2,
     Dumbbell,
     Pill,
@@ -32,10 +30,7 @@ import {
     createNutritionPlan,
     updateNutritionPlan,
 } from "@/app/actions/nutrition-plans";
-import { generateRecipesFromPlan } from "@/app/actions/ai-recipes";
-import { generateShoppingListFromPlanAI } from "@/app/actions/ai-shopping-lists";
-import { createRecipe, linkRecipesToPlan } from "@/app/actions/recipes";
-import { createShoppingList } from "@/app/actions/shopping-lists";
+import { describePlanAssetsResult, preparePlanAssets } from "@/lib/plan-assets-client";
 import { usePlanDraftStore } from "@/stores/plan-draft-store";
 import { PlanChatDrawer } from "@/components/nutrition-plans/plan-chat-drawer";
 import type { GeneratedMealPlan } from "@/lib/ai/meal-plan-generator";
@@ -74,8 +69,6 @@ export function PlanEditor({ plan: initialPlan, patientIds = [], onBack }: PlanE
     const router = useRouter();
     const [plan, setPlan] = useState(initialPlan);
     const [saving, setSaving] = useState(false);
-    const [generatingRecipes, setGeneratingRecipes] = useState(false);
-    const [generatingList, setGeneratingList] = useState(false);
     const [expandedDays, setExpandedDays] = useState<Record<number, boolean>>({
         0: true,
     });
@@ -83,7 +76,6 @@ export function PlanEditor({ plan: initialPlan, patientIds = [], onBack }: PlanE
 
     const { updatePlan: updateDraftPlan, clearPlan: clearDraftPlan, patientName, options: draftOptions, customPrompt: draftCustomPrompt } = usePlanDraftStore();
 
-    const [generatedRecipeIds, setGeneratedRecipeIds] = useState<string[]>([]);
     const primaryPatientId: string | undefined = patientIds[0];
 
     const toggleDay = (index: number) => {
@@ -311,50 +303,6 @@ export function PlanEditor({ plan: initialPlan, patientIds = [], onBack }: PlanE
         setChatUndo((current) => current ? { ...current, keys: current.keys.filter((item) => item !== key) } : null);
     };
 
-    const handleGenerateRecipes = async () => {
-        setGeneratingRecipes(true);
-        try {
-            const result = await generateRecipesFromPlan(plan, primaryPatientId);
-            const ids: string[] = [];
-            for (const recipe of result.recipes) {
-                const created = await createRecipe({
-                    title: recipe.title,
-                    description: recipe.description || undefined,
-                    ingredients: recipe.ingredients || undefined,
-                    instructions: recipe.instructions || undefined,
-                });
-                ids.push(created.id);
-            }
-            setGeneratedRecipeIds((prev) => [...prev, ...ids]);
-            toast.success(`${result.recipes.length} receta${result.recipes.length !== 1 ? "s" : ""} creada${result.recipes.length !== 1 ? "s" : ""}. Se vincularán a tu plan al guardarlo.`);
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Error al generar recetas");
-        } finally {
-            setGeneratingRecipes(false);
-        }
-    };
-
-    const handleGenerateShoppingList = async () => {
-        setGeneratingList(true);
-        try {
-            const result = await generateShoppingListFromPlanAI(plan);
-            await createShoppingList({
-                title: result.title,
-                patientId: primaryPatientId || undefined,
-                items: result.items.map((item) => ({
-                    name: item.name,
-                    quantity: item.quantity || undefined,
-                    unit: item.unit || undefined,
-                })),
-            });
-            toast.success("Lista de compras creada. Podés verla en la sección de listas.");
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Error al generar lista de compras");
-        } finally {
-            setGeneratingList(false);
-        }
-    };
-
     const handleSave = async (status?: string) => {
         setSaving(true);
         try {
@@ -406,13 +354,27 @@ export function PlanEditor({ plan: initialPlan, patientIds = [], onBack }: PlanE
             if (status) {
                 await updateNutritionPlan(created.id, { status });
             }
-            if (generatedRecipeIds.length > 0) {
-                await linkRecipesToPlan(generatedRecipeIds, created.id);
-                setGeneratedRecipeIds([]);
-            }
             clearDraftPlan();
             toast.success("Plan guardado");
-            router.push("/dashboard/planes");
+
+            // Material del PDF: recetas vinculadas a comidas, fotos IA y lista de compras.
+            const progressId = toast.loading("Preparando recetas, fotos y lista de compras…");
+            try {
+                const result = await preparePlanAssets(created.id, {
+                    onProgress: (message) => toast.loading(message, { id: progressId }),
+                });
+                if (result.errors.length) {
+                    toast.warning(`${describePlanAssetsResult(result)} ${result.errors.join(" ")} Podés reintentar con "Preparar PDF completo".`, { id: progressId });
+                } else {
+                    toast.success(describePlanAssetsResult(result), { id: progressId });
+                }
+            } catch (error) {
+                toast.error(
+                    `${error instanceof Error ? error.message : "No se pudo preparar el material del PDF"}. Podés reintentar con "Preparar PDF completo".`,
+                    { id: progressId },
+                );
+            }
+            router.push(`/dashboard/planes/${created.id}`);
             router.refresh();
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "Error al guardar");
@@ -1007,43 +969,6 @@ export function PlanEditor({ plan: initialPlan, patientIds = [], onBack }: PlanE
                 </CardContent>
             </Card>
 
-            {/* Acciones */}
-            <Card className="border-dashed">
-                <CardContent className="pt-6">
-                    <div className="text-center space-y-3">
-                        <p className="text-sm font-medium text-muted-foreground">
-                            ¿Querés generar recetas y lista de compras basadas en este plan?
-                        </p>
-                        <div className="flex items-center justify-center gap-3">
-                            <Button
-                                variant="outline"
-                                onClick={handleGenerateRecipes}
-                                disabled={generatingRecipes || generatingList}
-                            >
-                                {generatingRecipes ? (
-                                    <Loader2 className="mr-2 size-4 animate-spin" />
-                                ) : (
-                                    <ChefHat className="mr-2 size-4" />
-                                )}
-                                {generatingRecipes ? "Generando recetas..." : "Crear recetas del plan"}
-                            </Button>
-                            <Button
-                                variant="outline"
-                                onClick={handleGenerateShoppingList}
-                                disabled={generatingRecipes || generatingList}
-                            >
-                                {generatingList ? (
-                                    <Loader2 className="mr-2 size-4 animate-spin" />
-                                ) : (
-                                    <ShoppingCart className="mr-2 size-4" />
-                                )}
-                                {generatingList ? "Generando lista..." : "Crear lista de compras"}
-                            </Button>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
             <div className="flex items-center justify-between pt-2">
                 <Button variant="ghost" onClick={() => { clearDraftPlan(); onBack(); }}>
                     Volver
@@ -1058,7 +983,8 @@ export function PlanEditor({ plan: initialPlan, patientIds = [], onBack }: PlanE
                         Guardar borrador
                     </Button>
                     <Button onClick={() => handleSave("ACTIVE")} disabled={saving}>
-                        Publicar plan
+                        {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
+                        {saving ? "Preparando plan…" : "Publicar plan"}
                     </Button>
                 </div>
             </div>

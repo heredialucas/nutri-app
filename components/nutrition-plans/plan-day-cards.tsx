@@ -36,6 +36,8 @@ export interface DayCardMeal {
     title?: string | null;
     mealOrder?: number;
     notes?: string | null;
+    /** Receta vinculada (se conserva al editar y guardar). */
+    recipeId?: string | null;
     calories?: number | null;
     protein?: number | null;
     carbs?: number | null;
